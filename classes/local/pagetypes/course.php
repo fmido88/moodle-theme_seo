@@ -47,11 +47,17 @@ class course extends base {
 
         $page = $this->seo->page;
         $context = $this->seo->get_context();
-        $course = !empty($COURSE) ? fullclone($COURSE)
-                                  : (
-                                      !empty($page->course) ? fullclone($page->course)
-                                                           : @get_course($context->instanceid)
-                                  );
+        // The course of the context: $COURSE and the course of the page may still be the site.
+        $courseid = $context->contextlevel == CONTEXT_COURSE ? (int)$context->instanceid : 0;
+        if (!$courseid) {
+            $course = null;
+        } else if (!empty($COURSE->id) && (int)$COURSE->id === $courseid) {
+            $course = fullclone($COURSE);
+        } else if (!empty($page->course->id) && (int)$page->course->id === $courseid) {
+            $course = fullclone($page->course);
+        } else {
+            $course = get_course($courseid);
+        }
 
         if (!$course) {
             return null;
@@ -73,10 +79,42 @@ class course extends base {
         if (!$course) {
             return '';
         }
-        $helper = new \coursecat_helper();
-        $this->description = utils::format_text_for_meta($helper->get_course_formatted_summary($course));
+        if (!$course->has_summary()) {
+            $this->description = '';
+            return '';
+        }
+        // The description is plain text: shortcodes that render forms (filter_registration) would only leave
+        // orphan forms behind, and their scripts fail on the page.
+        global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
+        $context = \core\context\course::instance($course->id);
+        $summary = utils::strip_form_shortcodes($course->summary);
+        $summary = file_rewrite_pluginfile_urls($summary, 'pluginfile.php', $context->id, 'course', 'summary', null);
+        $summary = format_text($summary, $course->summaryformat, ['context' => $context]);
+        $this->description = utils::format_text_for_meta($summary);
 
         return $this->description;
+    }
+
+    #[\Override()]
+    protected function image(): ?string {
+        $course = $this->get_course();
+        if (!$course || $course->id == SITEID) {
+            return null;
+        }
+        foreach ($course->get_course_overviewfiles() as $file) {
+            if ($file->is_valid_image()) {
+                return \moodle_url::make_pluginfile_url(
+                    $file->get_contextid(),
+                    $file->get_component(),
+                    $file->get_filearea(),
+                    null,
+                    $file->get_filepath(),
+                    $file->get_filename()
+                )->out(false);
+            }
+        }
+        return null;
     }
 
     #[\Override()]
@@ -101,7 +139,7 @@ class course extends base {
                 'name'  => utils::format_string($SITE->fullname),
                 'url'   => $CFG->wwwroot,
             ],
-            'url'              => $this->seo->get_url()->out(false),
+            'url'              => $this->seo->get_canonical_url()->out(false),
             'courseMode'       => 'online',
             'educationalLevel' => 'Intermediate',
             'inLanguage'       => current_language(),

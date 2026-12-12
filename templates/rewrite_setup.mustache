@@ -1,0 +1,79 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_seo/rewrite_setup
+
+    Setup of robots.txt and the sitemap: the rewrite rules (shown in a modal), a test button
+    and the state of the files written in the web root.
+
+    Example context (json):
+    {
+        "uniqid": "theme-seo-rewrite-1",
+        "enabled": false,
+        "athostroot": false,
+        "dirroot": "/var/www/moodle/public",
+        "files": [
+            {"file": "/var/www/moodle/public/robots.txt", "writable": true},
+            {"file": "/var/www/moodle/public/sitemap.xml", "writable": false}
+        ],
+        "testurls": ["https://example.com/robots.txt", "https://example.com/moodle/sitemap.xml"],
+        "rules": [
+            {"server": "Apache", "where": "The .htaccess file at the root of the host", "rules": "RewriteEngine On"}
+        ]
+    }
+}}
+<div id="{{uniqid}}" class="theme-seo-rewrite">
+    <p>
+        {{#enabled}}{{#str}} rewritemode_rewrite, theme_seo {{/str}}{{/enabled}}
+        {{^enabled}}{{#str}} rewritemode_files, theme_seo, {{dirroot}} {{/str}}{{/enabled}}
+    </p>
+    <ul class="list-unstyled">
+        {{#files}}
+            <li>
+                {{#writable}}<span class="badge bg-success">{{#str}} writable, theme_seo {{/str}}</span>{{/writable}}
+                {{^writable}}<span class="badge bg-warning text-dark">{{#str}} notwritablebadge, theme_seo {{/str}}</span>{{/writable}}
+                <code>{{file}}</code>
+            </li>
+        {{/files}}
+    </ul>
+    {{^athostroot}}
+        <div class="alert alert-info">{{#str}} notathostroot, theme_seo {{/str}}</div>
+    {{/athostroot}}
+
+    <div class="d-flex flex-wrap gap-2 mb-2">
+        <button type="button" class="btn btn-secondary" data-action="theme-seo-rewrite-help">
+            {{#str}} rewritehelp, theme_seo {{/str}}
+        </button>
+        <button type="button" class="btn btn-secondary" data-action="theme-seo-rewrite-test">
+            {{#str}} rewritetest, theme_seo {{/str}}
+        </button>
+    </div>
+    <div data-region="rewrite-results" aria-live="polite"></div>
+
+    <div data-region="rewrite-help" class="d-none">
+        <p>{{#str}} rewritehelp_intro, theme_seo {{/str}}</p>
+        <ul>
+            {{#testurls}}<li><code>{{.}}</code></li>{{/testurls}}
+        </ul>
+        {{#rules}}
+            <h4 class="h5 mt-3">{{server}}</h4>
+            <p>{{where}}</p>
+            <pre class="bg-light border p-2" dir="ltr"><code>{{rules}}</code></pre>
+        {{/rules}}
+        <p>{{#str}} rewritehelp_after, theme_seo {{/str}}</p>
+    </div>
+</div>

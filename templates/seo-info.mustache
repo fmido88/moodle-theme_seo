@@ -17,95 +17,96 @@
 {{!
     @template theme_seo/seo-info
 
-    Displaying SEO info for the current page.
+    The analysis of the page by the server-side analyzer: score, results, previews, PageSpeed and links.
 
     Example context (json):
     {
+        "url": "https://example.com/course/view.php?id=2",
+        "score": 72,
+        "scorelevel": "average",
+        "keyword": "physics",
+        "analysedtime": "9 December 2026, 10:00",
+        "wordcount": 420,
+        "problems": [{"text": "The page has no meta description.", "check": "description_length"}],
+        "warnings": [],
+        "goods": [{"text": "The title has 45 characters.", "check": "title_length"}],
+        "infos": [],
+        "psienabled": true,
+        "psi": [],
+        "internalcount": 3,
+        "externalcount": 1,
+        "uniqueinternalcount": 3,
+        "duplicateinternalcount": 0,
+        "uniqueexternalcount": 1,
+        "duplicateexternalcount": 0
     }
 }}
-<ul class="seo-info-scores">
-    <li><b>{{#str}} seoscore, theme_seo {{/str}}: </b>{{seoscore}}</li>
-    <li><b>{{#str}} wordcount, theme_seo {{/str}}: </b>{{wordcount}}</li>
-    <li><b>{{#str}} keywordseoscore, theme_seo {{/str}}: </b>{{keywordseoscore}}</li>
-    <li><b>{{#str}} keyworddensity, theme_seo {{/str}}: </b>{{keyworddensity}}</li>
-    <li><b>{{#str}} keywordfrequency, theme_seo {{/str}}: </b>{{keywordfrequency}}</li>
-</ul>
-<ul class="seo-info-meta">
-    <li><b>{{#str}} pagetitle, theme_seo {{/str}}: </b>{{pagetitle}}</li>
-    <li><b>{{#str}} metadescription, theme_seo {{/str}}: </b>{{metadescription}}</li>
-    <li><b>{{#str}} metakeyword, theme_seo {{/str}}: </b>{{keyword}}</li>
-    <li><b>{{#str}} metasubkeywords, theme_seo {{/str}}: </b>{{subkeywords}}</li>
-</ul>
-<ul class="seo-info-title">
-    <li><b>{{#str}} wordcount, theme_seo {{/str}}: </b>{{titlewordcount}}</li>
-    <li><b>{{#str}} keywordwithtitle, theme_seo {{/str}}: </b>
-        <ul>
-            <li><b>{{#str}} keyword, theme_seo {{/str}}: {{titlekeyword}}</b></li>
-            <li>{{#str}} density, theme_seo {{/str}}: {{titlekeyworddensity}}</li>
-            <li>{{#str}} position, theme_seo {{/str}}: {{titlekeywordposition}}</li>
-        </ul>
-    </li>
-    <li><b>{{#str}} subkeywordswithtitle, theme_seo {{/str}}: </b>
-        {{#subkeywordswithtitle}}
-        <ul>
-            <li><b>{{#str}} keyword, theme_seo {{/str}}: {{keyword}}</b></li>
-            <li>{{#str}} density, theme_seo {{/str}}: {{density}}</li>
-            <li>{{#str}} position, theme_seo {{/str}}: {{position}}</li>
-        </ul>
-        {{/subkeywordswithtitle}}
-    </li>
-</ul>
-<ul class="seo-info-messages">
-    <h6>{{#str}} warnings, theme_seo {{/str}}</h6>
-    {{#warning}}
-    <li class="alert alert-danger">{{.}}</li>
-    {{/warning}}
-    <h6>{{#str}} goodpoints, theme_seo {{/str}}</h6>
-    {{#goodpoints}}
-    <li class="alert alert-success">{{.}}</li>
-    {{/goodpoints}}
-    <h6>{{#str}} minorwarnings, theme_seo {{/str}}</h6>
-    {{#minorwarnings}}
-    <li class="alert alert-warning">{{.}}</li>
-    {{/minorwarnings}}
-</ul>
-<ul class="seo-info-links">
-    <li>
-        <b>{{#str}} totallinks, theme_seo {{/str}}: </b>{{totallinks}}
-    </li>
-    <h6>{{#str}} internalLinks, theme_seo {{/str}}</h6>
-    <ul>
-        <li>
-            <b>{{#str}} internallinks, theme_seo {{/str}}: </b>{{internallinkscount}}
+<div class="theme-seo-analysis" data-url="{{url}}">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <span class="badge fs-6 {{#scoregood}}bg-success{{/scoregood}}{{#scoreaverage}}bg-warning text-dark{{/scoreaverage}}{{#scorepoor}}bg-danger{{/scorepoor}}"
+            data-region="seo-score">
+            {{#str}} seoscore, theme_seo {{/str}}: {{score}}/100
+        </span>
+        {{#keyword}}<span class="badge bg-secondary">{{#str}} metakeyword, theme_seo {{/str}}: {{keyword}}</span>{{/keyword}}
+        <span class="small text-muted">{{#str}} analysedon, theme_seo, {{analysedtime}} {{/str}} · {{#str}} wordcount, theme_seo {{/str}}: {{wordcount}}</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="theme-seo-reanalyse">
+            {{#str}} reanalyse, theme_seo {{/str}}
+        </button>
+    </div>
+
+    <h6 class="mt-3">{{#str}} serppreview, theme_seo {{/str}}</h6>
+    <div data-region="serp-preview"></div>
+
+    <h6 class="mt-3">{{#str}} socialpreview, theme_seo {{/str}}</h6>
+    <div data-region="social-preview"></div>
+
+    <h6 class="mt-3">{{#str}} analysisresults, theme_seo {{/str}}</h6>
+    <ul class="list-unstyled seo-info-messages">
+        {{#problems}}
+            <li class="alert alert-danger py-1 px-2 mb-1" data-check="{{check}}">{{text}}</li>
+        {{/problems}}
+        {{#warnings}}
+            <li class="alert alert-warning py-1 px-2 mb-1" data-check="{{check}}">{{text}}</li>
+        {{/warnings}}
+        {{#goods}}
+            <li class="alert alert-success py-1 px-2 mb-1" data-check="{{check}}">{{text}}</li>
+        {{/goods}}
+        {{#infos}}
+            <li class="alert alert-info py-1 px-2 mb-1" data-check="{{check}}">{{text}}</li>
+        {{/infos}}
+    </ul>
+
+    {{#psienabled}}
+        <h6 class="mt-3">{{#str}} pagespeed, theme_seo {{/str}}</h6>
+        <div class="d-flex gap-2 mb-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-action="theme-seo-psi" data-strategy="mobile">
+                {{#str}} psi_run_mobile, theme_seo {{/str}}
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-action="theme-seo-psi" data-strategy="desktop">
+                {{#str}} psi_run_desktop, theme_seo {{/str}}
+            </button>
+        </div>
+        <div data-region="psi">
+            {{#psi}}{{> theme_seo/psi_result }}{{/psi}}
+        </div>
+    {{/psienabled}}
+
+    <h6 class="mt-3">{{#str}} internalLinks, theme_seo {{/str}} ({{internalcount}})</h6>
+    <ul class="seo-info-links">
+        <li><b>{{#str}} uniqueinternallinks, theme_seo {{/str}}: </b>{{uniqueinternalcount}}
+            <ul data-placeholder="uniqueinternallinks">{{> core/loading}}</ul>
         </li>
-        <li><b>{{#str}} uniqueinternallinks, theme_seo {{/str}}: </b>{{uniqueinternallinkscount}}
-            <ul data-placeholder="uniqueinternallinks">
-                {{> core/loading}}
-            </ul>
-        </li>
-        <li>
-            <b>{{#str}}duplicateinternallinks, theme_seo {{/str}}: </b>{{duplicateinternallinkscount}}
-            <ul data-placeholder="duplicateinternallinks">
-                {{> core/loading}}
-            </ul>
+        <li><b>{{#str}} duplicateinternallinks, theme_seo {{/str}}: </b>{{duplicateinternalcount}}
+            <ul data-placeholder="duplicateinternallinks">{{> core/loading}}</ul>
         </li>
     </ul>
-    <h6>{{#str}} externalLinks, theme_seo {{/str}}</h6>
-    <ul>
-        <li>
-            <b>{{#str}} externallinks, theme_seo {{/str}}: </b>{{externallinkscount}}
+    <h6>{{#str}} externalLinks, theme_seo {{/str}} ({{externalcount}})</h6>
+    <ul class="seo-info-links">
+        <li><b>{{#str}} uniqueexternallinks, theme_seo {{/str}}: </b>{{uniqueexternalcount}}
+            <ul data-placeholder="uniqueexternallinks">{{> core/loading}}</ul>
         </li>
-        <li>
-            <b>{{#str}} uniqueexternallinks, theme_seo {{/str}}: </b>{{uniqueexternallinkscount}}
-            <ul data-placeholder="uniqueexternallinks">
-                {{> core/loading}}
-            </ul>
-        </li>
-        <li>
-            <b>{{#str}} duplicateexternallinks, theme_seo {{/str}}: </b>{{duplicateexternallinkscount}}
-            <ul data-placeholder="duplicateexternallinks">
-                {{> core/loading}}
-            </ul>
+        <li><b>{{#str}} duplicateexternallinks, theme_seo {{/str}}: </b>{{duplicateexternalcount}}
+            <ul data-placeholder="duplicateexternallinks">{{> core/loading}}</ul>
         </li>
     </ul>
-</ul>
+</div>

@@ -31,11 +31,22 @@ $tasks = [
     [
         'classname' => theme_seo\tasks\sitemap::class,
         'blocking'  => 0,
-        'minute'    => 0,
-        'hour'      => 0,
+        'minute'    => 'R',
+        'hour'      => 'R',
         'day'       => '*',
         'month'     => '*',
-        'dayofweek' => '0',
+        'dayofweek' => '*',
+        'disabled'  => 0,
+    ],
+    [
+        // A few pages of the sitemap at each run, see the crawl settings.
+        'classname' => theme_seo\tasks\crawl::class,
+        'blocking'  => 0,
+        'minute'    => '*/30',
+        'hour'      => '*',
+        'day'       => '*',
+        'month'     => '*',
+        'dayofweek' => '*',
         'disabled'  => 0,
     ],
 ];

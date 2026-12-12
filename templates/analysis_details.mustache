@@ -1,0 +1,62 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_seo/analysis_details
+
+    The stored analysis of one page, on the report page.
+
+    Example context (json):
+    {
+        "url": "https://example.com/course/view.php?id=2",
+        "score": 72,
+        "scoreaverage": true,
+        "keyword": "physics",
+        "title": "Physics",
+        "description": "Learn physics.",
+        "wordcount": 420,
+        "analysedtime": "9 December 2026",
+        "backurl": "https://example.com/theme/seo/report.php",
+        "analyseurl": "https://example.com/theme/seo/report.php?action=analyse",
+        "problems": [{"text": "The page has no meta description."}],
+        "warnings": [],
+        "goods": [],
+        "infos": [],
+        "psi": []
+    }
+}}
+<p><a href="{{backurl}}">{{#str}} backtoreport, theme_seo {{/str}}</a></p>
+<h2 class="h4 text-break"><a href="{{url}}" target="_blank">{{url}}</a></h2>
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <span class="badge fs-6 {{#scoregood}}bg-success{{/scoregood}}{{#scoreaverage}}bg-warning text-dark{{/scoreaverage}}{{#scorepoor}}bg-danger{{/scorepoor}}">
+        {{#str}} seoscore, theme_seo {{/str}}: {{score}}/100
+    </span>
+    {{#keyword}}<span class="badge bg-secondary">{{#str}} metakeyword, theme_seo {{/str}}: {{keyword}}</span>{{/keyword}}
+    <span class="text-muted small">{{#str}} analysedon, theme_seo, {{analysedtime}} {{/str}} · {{#str}} wordcount, theme_seo {{/str}}: {{wordcount}}</span>
+    <a class="btn btn-sm btn-outline-secondary" href="{{analyseurl}}">{{#str}} reanalyse, theme_seo {{/str}}</a>
+</div>
+<dl>
+    <dt>{{#str}} pagetitle, theme_seo {{/str}}</dt><dd>{{title}}</dd>
+    <dt>{{#str}} metadescription, theme_seo {{/str}}</dt><dd>{{description}}</dd>
+</dl>
+<ul class="list-unstyled">
+    {{#problems}}<li class="alert alert-danger py-1 px-2 mb-1">{{text}}</li>{{/problems}}
+    {{#warnings}}<li class="alert alert-warning py-1 px-2 mb-1">{{text}}</li>{{/warnings}}
+    {{#goods}}<li class="alert alert-success py-1 px-2 mb-1">{{text}}</li>{{/goods}}
+    {{#infos}}<li class="alert alert-info py-1 px-2 mb-1">{{text}}</li>{{/infos}}
+</ul>
+{{#psi.0}}<h3 class="h5">{{#str}} pagespeed, theme_seo {{/str}}</h3>{{/psi.0}}
+{{#psi}}{{> theme_seo/psi_result }}{{/psi}}

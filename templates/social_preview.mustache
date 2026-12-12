@@ -1,0 +1,53 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_seo/social_preview
+
+    Preview of the cards shown when the page is shared, built from its Open Graph and Twitter tags.
+
+    Example context (json):
+    {
+        "dir": "ltr",
+        "domain": "example.com",
+        "title": "Physics for beginners",
+        "description": "Learn the basics of physics.",
+        "image": "https://example.com/pluginfile.php/1/course/overviewfiles/image.jpg",
+        "largeimage": true
+    }
+}}
+<div class="d-flex flex-wrap gap-3 theme-seo-social">
+    <figure class="border rounded overflow-hidden mb-0" style="width: 300px;" dir="{{dir}}">
+        {{#image}}<img src="{{image}}" alt="" class="w-100" style="aspect-ratio: 1.91 / 1; object-fit: cover;" loading="lazy">{{/image}}
+        {{^image}}<div class="bg-light text-center text-muted small py-5">{{#str}} socialnoimage, theme_seo {{/str}}</div>{{/image}}
+        <figcaption class="p-2 bg-light">
+            <div class="small text-uppercase text-muted text-truncate" dir="ltr">{{domain}}</div>
+            <div class="fw-bold text-truncate">{{title}}</div>
+            <div class="small text-muted text-truncate">{{description}}</div>
+        </figcaption>
+        <div class="small text-center text-muted border-top">{{#str}} socialfacebook, theme_seo {{/str}}</div>
+    </figure>
+    <figure class="border rounded-3 overflow-hidden mb-0 position-relative" style="width: 300px;" dir="{{dir}}">
+        {{#image}}
+            <img src="{{image}}" alt="" class="w-100" style="aspect-ratio: {{#largeimage}}2 / 1{{/largeimage}}{{^largeimage}}1 / 1{{/largeimage}}; object-fit: cover;" loading="lazy">
+        {{/image}}
+        <figcaption class="p-2">
+            <div class="fw-bold text-truncate">{{title}}</div>
+            <div class="small text-muted text-truncate" dir="ltr">{{domain}}</div>
+        </figcaption>
+        <div class="small text-center text-muted border-top">{{#str}} socialx, theme_seo {{/str}}</div>
+    </figure>
+</div>

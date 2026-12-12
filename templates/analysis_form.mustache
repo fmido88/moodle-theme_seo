@@ -1,0 +1,39 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_seo/analysis_form
+
+    Form to analyse a page of the site from the report.
+
+    Example context (json):
+    {
+        "action": "https://example.com/theme/seo/report.php",
+        "sesskey": "abc",
+        "wwwroot": "https://example.com"
+    }
+}}
+<p>{{#str}} analysisreport_desc, theme_seo {{/str}}</p>
+<form method="post" action="{{action}}" class="d-flex flex-wrap gap-2 mb-3 align-items-end">
+    <input type="hidden" name="sesskey" value="{{sesskey}}">
+    <input type="hidden" name="action" value="analyse">
+    <div>
+        <label for="theme-seo-analyse-url" class="form-label">{{#str}} analyseurl, theme_seo {{/str}}</label>
+        <input type="url" id="theme-seo-analyse-url" name="url" class="form-control" size="60" required
+            placeholder="{{wwwroot}}/course/view.php?id=2">
+    </div>
+    <button type="submit" class="btn btn-primary">{{#str}} analyse, theme_seo {{/str}}</button>
+</form>

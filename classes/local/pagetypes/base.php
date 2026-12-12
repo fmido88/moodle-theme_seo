@@ -71,11 +71,132 @@ abstract class base {
      */
     final public function load(string $originaldesc = ''): void {
         $description = $this->description();
+        $this->description = $description;
         $this->seo->set_description($description, $originaldesc);
-
-        if ($schema = $this->schema_markup()) {
-            $this->seo->set_schema_markup($schema);
+        $this->seo->set_og_type($this->og_type());
+        if ($image = $this->image()) {
+            $this->seo->set_image($image);
         }
+        if ($keywords = $this->keywords()) {
+            $this->seo->add_page_keywords($keywords);
+        }
+
+        // A schema markup saved by the admin for this page replaces the generated one.
+        $record = $this->seo->get_record();
+        $stored = !empty($record->schema_markup) ? json_decode($record->schema_markup, true) : null;
+
+        if (\is_array($stored) && !empty($stored)) {
+            $this->seo->set_schema_markup($stored);
+            return;
+        }
+
+        $nodes = [];
+        if ($schema = $this->schema_markup()) {
+            $nodes[] = $schema;
+        }
+        foreach ($this->extra_schema_nodes() as $node) {
+            $nodes[] = $node;
+        }
+
+        if (empty($nodes)) {
+            return;
+        }
+
+        if (\count($nodes) === 1) {
+            $this->seo->set_schema_markup(['@context' => 'https://schema.org'] + $nodes[0]);
+            return;
+        }
+
+        foreach ($nodes as &$node) {
+            unset($node['@context']);
+        }
+        unset($node);
+        $this->seo->set_schema_markup(['@context' => 'https://schema.org', '@graph' => $nodes]);
+    }
+
+    /**
+     * The Open Graph type of the page.
+     * @return string
+     */
+    protected function og_type(): string {
+        return 'website';
+    }
+
+    /**
+     * The image of the page, if it has a natural one.
+     * @return ?string absolute url
+     */
+    protected function image(): ?string {
+        return null;
+    }
+
+    /**
+     * Keywords chosen for the page by its author, the first one is the focus keyword.
+     * @return string[]
+     */
+    protected function keywords(): array {
+        return [];
+    }
+
+    /**
+     * Schema nodes that every page type gets: the breadcrumb.
+     * @return array[]
+     */
+    protected function extra_schema_nodes(): array {
+        $breadcrumb = $this->breadcrumb_schema();
+        return $breadcrumb ? [$breadcrumb] : [];
+    }
+
+    /**
+     * Plain text version of a description or name for the structured data.
+     * @param  ?string $text
+     * @return string
+     */
+    protected static function plain(?string $text): string {
+        return trim(html_entity_decode(strip_tags((string)$text), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
+
+    /**
+     * Build a BreadcrumbList from the navbar items that have a url.
+     * @return ?array null when there are fewer than two such items
+     */
+    protected function breadcrumb_schema(): ?array {
+        try {
+            $items = $this->seo->page->navbar->get_items();
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        $elements = [];
+        $seen = [];
+        foreach ($items as $item) {
+            $action = $item->action ?? null;
+            $text = self::plain(is_string($item->text ?? null) ? $item->text : '');
+            if ($action === null || $action === false || $text === '') {
+                continue;
+            }
+            $url = ($action instanceof \action_link) ? $action->url : $action;
+            if (!($url instanceof \moodle_url)) {
+                continue;
+            }
+            $href = (new \moodle_url($url))->out(false);
+            if (isset($seen[$href])) {
+                continue;
+            }
+            $seen[$href] = true;
+            $elements[] = [
+                '@type'    => 'ListItem',
+                'position' => \count($elements) + 1,
+                'name'     => $text,
+                'item'     => $href,
+            ];
+        }
+
+        if (\count($elements) < 2) {
+            return null;
+        }
+
+        return ['@type' => 'BreadcrumbList', 'itemListElement' => $elements];
     }
 
     /**

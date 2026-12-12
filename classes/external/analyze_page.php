@@ -1,0 +1,126 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace theme_seo\external;
+
+use context_system;
+use core_external\external_api;
+use core_external\external_function_parameters;
+use core_external\external_multiple_structure;
+use core_external\external_single_structure;
+use core_external\external_value;
+use theme_seo\analysis\analyzer;
+use theme_seo\analysis\pagespeed;
+
+/**
+ * Analyse a page of the site, or return its stored analysis.
+ *
+ * @package    theme_seo
+ * @copyright  2026 Mohammad Farouk
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class analyze_page extends external_api {
+    /**
+     * Parameters.
+     * @return external_function_parameters
+     */
+    public static function execute_parameters(): external_function_parameters {
+        return new external_function_parameters([
+            'url'     => new external_value(PARAM_LOCALURL, 'The url of a page of the site'),
+            'refresh' => new external_value(PARAM_BOOL, 'Analyse again even when a stored analysis exists', VALUE_DEFAULT, true),
+        ]);
+    }
+
+    /**
+     * Analyse the page.
+     *
+     * @param string $url
+     * @param bool $refresh
+     * @return array
+     */
+    public static function execute(string $url, bool $refresh = true): array {
+        ['url' => $url, 'refresh' => $refresh] = self::validate_parameters(self::execute_parameters(),
+            ['url' => $url, 'refresh' => $refresh]);
+        $context = context_system::instance();
+        self::validate_context($context);
+        require_capability('moodle/site:config', $context);
+
+        $record = $refresh ? null : analyzer::get_stored($url);
+        $record = $record ?? analyzer::analyse_url($url);
+
+        $export = analyzer::export($record);
+        $export['psienabled'] = pagespeed::enabled() && pagespeed::is_public($record);
+        $export['psi'] = self::export_psi($record->psi);
+        return $export;
+    }
+
+    /**
+     * Export the stored PageSpeed results.
+     *
+     * @param ?array $psi
+     * @return array[]
+     */
+    public static function export_psi(?array $psi): array {
+        $export = [];
+        foreach ($psi ?? [] as $strategy => $result) {
+            $export[] = pagespeed_result::export($strategy, $result);
+        }
+        return $export;
+    }
+
+    /**
+     * Description of the result.
+     * @return external_single_structure
+     */
+    public static function execute_returns(): external_single_structure {
+        return new external_single_structure([
+            'id'           => new external_value(PARAM_INT, 'Analysis id'),
+            'url'          => new external_value(PARAM_URL, 'Analysed url'),
+            'score'        => new external_value(PARAM_INT, 'Score 0-100'),
+            'scorelevel'   => new external_value(PARAM_ALPHA, 'good, average or poor'),
+            'keyword'      => new external_value(PARAM_TEXT, 'Focus keyword'),
+            'problems'     => new external_value(PARAM_INT, 'Number of problems'),
+            'warnings'     => new external_value(PARAM_INT, 'Number of warnings'),
+            'timeanalysed' => new external_value(PARAM_INT, 'Time of the analysis'),
+            'title'        => new external_value(PARAM_TEXT, 'Title of the page'),
+            'description'  => new external_value(PARAM_TEXT, 'Meta description'),
+            'lang'         => new external_value(PARAM_TEXT, 'Language of the page'),
+            'dir'          => new external_value(PARAM_ALPHA, 'ltr or rtl'),
+            'wordcount'    => new external_value(PARAM_INT, 'Words of the main content'),
+            'results'      => new external_multiple_structure(new external_single_structure([
+                'check'     => new external_value(PARAM_ALPHANUMEXT, 'Check name'),
+                'status'    => new external_value(PARAM_ALPHA, 'good, warning, problem or info'),
+                'text'      => new external_value(PARAM_TEXT, 'Explanation'),
+                'weight'    => new external_value(PARAM_INT, 'Weight in the score'),
+                'isgood'    => new external_value(PARAM_BOOL, 'Status is good'),
+                'iswarning' => new external_value(PARAM_BOOL, 'Status is warning'),
+                'isproblem' => new external_value(PARAM_BOOL, 'Status is problem'),
+                'isinfo'    => new external_value(PARAM_BOOL, 'Status is info'),
+            ])),
+            'social'       => new external_multiple_structure(new external_single_structure([
+                'name'  => new external_value(PARAM_TEXT, 'Property, like og:title'),
+                'value' => new external_value(PARAM_TEXT, 'Value'),
+            ])),
+            'links'        => new external_multiple_structure(new external_single_structure([
+                'href'     => new external_value(PARAM_RAW, 'Absolute link'),
+                'text'     => new external_value(PARAM_TEXT, 'Link text'),
+                'internal' => new external_value(PARAM_BOOL, 'Link to this site'),
+            ])),
+            'psienabled'   => new external_value(PARAM_BOOL, 'Whether PageSpeed Insights can be run for the page'),
+            'psi'          => new external_multiple_structure(pagespeed_result::result_structure()),
+        ]);
+    }
+}

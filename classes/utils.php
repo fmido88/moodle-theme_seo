@@ -16,7 +16,6 @@
 
 namespace theme_seo;
 
-use core\xml_parser;
 use core_text;
 use core_useragent;
 use curl;
@@ -57,12 +56,25 @@ class utils {
             return '';
         }
 
-        $text = s(strip_tags($text));
+        // Formatted texts already have entities (&amp;): decode them so the text is escaped once.
+        $text = s(html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 
         // Minify text.
-        $text = self::minify_text($text, $type !== 'string');
+        // Keep the case: search results and shared links show the description as written.
+        $text = self::minify_text($text, false);
 
         return $text;
+    }
+
+    /**
+     * Remove the shortcodes that filters render as forms ([registration id=5] of filter_registration),
+     * before formatting a text that is only read as plain text.
+     *
+     * @param string $text
+     * @return string
+     */
+    public static function strip_form_shortcodes(string $text): string {
+        return preg_replace('/\[\s?registration\s+id\s?=\s?\d*\s?\]/i', '', $text);
     }
 
     /**
@@ -190,30 +202,243 @@ class utils {
     }
 
     /**
+     * Normalise url parameters so that two urls with the same parameters compare equal:
+     * keys sorted, values as strings, array values dropped.
+     *
+     * @param array $params
+     * @return array
+     */
+    public static function normalise_params(array $params): array {
+        $normalised = [];
+        foreach ($params as $key => $value) {
+            if (\is_array($value) || \is_object($value) || $value === null) {
+                continue;
+            }
+            $normalised[(string)$key] = (string)$value;
+        }
+        ksort($normalised, SORT_STRING);
+        return $normalised;
+    }
+
+    /**
+     * Decode the stored page_params of a theme_seo record.
+     *
+     * @param ?string $json
+     * @return array
+     */
+    public static function decode_record_params(?string $json): array {
+        if ($json === null || trim($json) === '') {
+            return [];
+        }
+        $decoded = json_decode($json, true);
+        return \is_array($decoded) ? self::normalise_params($decoded) : [];
+    }
+
+    /**
+     * Find the theme_seo record that applies to a url among the records of its path.
+     *
+     * A record applies when all its stored parameters are present with the same values in the url.
+     * The most specific record (most parameters) wins, a record without parameters is the fallback.
+     * With $exact only a record with exactly the url parameters is returned (used when editing).
+     *
+     * @param \stdClass[] $records records having the same page_path
+     * @param array $urlparams the url parameters
+     * @param bool $exact
+     * @return ?\stdClass
+     */
+    public static function match_record(array $records, array $urlparams, bool $exact = false): ?\stdClass {
+        $urlparams = self::normalise_params($urlparams);
+        $best = null;
+        $bestcount = -1;
+        foreach ($records as $record) {
+            $params = self::decode_record_params($record->page_params ?? null);
+            if ($exact) {
+                if ($params == $urlparams) {
+                    return $record;
+                }
+                continue;
+            }
+            if (array_intersect_assoc($params, $urlparams) != $params) {
+                continue;
+            }
+            if (\count($params) > $bestcount) {
+                $best = $record;
+                $bestcount = \count($params);
+            }
+        }
+        return $best;
+    }
+
+    /**
      * Validate a certain link is accessible.
      * @param string|moodle_url $url
      * @return bool
      */
     public static function validate_link(string|moodle_url $url): bool {
-        global $CFG;
-        require_once("$CFG->libdir/filelib.php");
-        $url = new moodle_url($url);
+        if ($url instanceof moodle_url) {
+            $url = $url->out(false);
+        }
+        return self::check_link($url)['valid'];
+    }
 
-        $curl = new curl(['ignoresecurity' => $url->is_local_url()]);
-        $curl->setopt([
-            'CURLOPT_USERAGENT' => core_useragent::get_moodlebot_useragent() . ' (Moodle SEO)',
-            'CURLOPT_NOBODY'    => true,
-        ]);
+    /** Link status: the link works. */
+    public const LINK_OK = 'ok';
+    /** Link status: the link works after one or more redirects. */
+    public const LINK_REDIRECT = 'redirect';
+    /** Link status: an internal link that ends on the login page. */
+    public const LINK_LOGIN = 'login';
+    /** Link status: the link is broken or unreachable. */
+    public const LINK_BROKEN = 'broken';
+    /** Link status: the link is malformed, like a mailto without a valid email. */
+    public const LINK_INVALID = 'invalid';
+    /** Link status: the link is well formed but cannot be checked over http (mailto, tel...). */
+    public const LINK_UNCHECKED = 'unchecked';
+    /** Link status: the link is not a navigation target (javascript:, data:...). */
+    public const LINK_SKIPPED = 'skipped';
 
-        $rawresponse = $curl->get($url->out(false));
-        $curlerrno   = $curl->get_errno();
-        $info        = $curl->get_info();
+    /**
+     * Get the kind of a link from its scheme.
+     *
+     * @param string $href
+     * @return string one of http, mailto, tel, anchor, script, other, empty
+     */
+    public static function get_link_kind(string $href): string {
+        $href = trim($href);
+        if ($href === '') {
+            return 'empty';
+        }
+        if ($href[0] === '#') {
+            return 'anchor';
+        }
+        if (!preg_match('/^([a-z][a-z0-9+.\-]*):/i', $href, $matches)) {
+            // Relative or protocol relative urls are resolved against the site.
+            return 'http';
+        }
+        $scheme = strtolower($matches[1]);
+        return match ($scheme) {
+            'http', 'https'                 => 'http',
+            'mailto'                        => 'mailto',
+            'tel', 'sms', 'callto'          => 'tel',
+            'javascript', 'data', 'blob', 'about' => 'script',
+            default                         => 'other',
+        };
+    }
 
-        if (!empty($curlerrno) || $info['http_code'] != 200) {
-            return false;
+    /**
+     * Check a link and tell what happens when it is followed.
+     *
+     * Only http(s) links are requested. Other schemes are validated by their syntax.
+     *
+     * @param string $href the link as found in the page, relative links are resolved against wwwroot
+     * @param callable|null $fetch for tests: function(string $url, bool $head): array with keys
+     *                             errno, code, url (the final url) and redirects
+     * @return array with keys status (one of the LINK_ constants), valid (bool), code (int) and url (the final url)
+     */
+    public static function check_link(string $href, ?callable $fetch = null): array {
+        $href = trim($href);
+        $result = ['status' => self::LINK_BROKEN, 'valid' => false, 'code' => 0, 'url' => $href];
+
+        switch (self::get_link_kind($href)) {
+            case 'empty':
+                $result['status'] = self::LINK_INVALID;
+                return $result;
+            case 'mailto':
+                $address = rawurldecode(strtok(substr($href, 7), '?') ?: '');
+                $addresses = array_filter(array_map('trim', explode(',', $address)));
+                $valid = !empty($addresses);
+                foreach ($addresses as $one) {
+                    $valid = $valid && validate_email($one);
+                }
+                $result['status'] = $valid ? self::LINK_UNCHECKED : self::LINK_INVALID;
+                $result['valid'] = $valid;
+                return $result;
+            case 'tel':
+                $number = rawurldecode(substr($href, strpos($href, ':') + 1));
+                $valid = (bool)preg_match('/^\+?[0-9\s().\-\/]{3,}$/', strtok($number, '?;') ?: '');
+                $result['status'] = $valid ? self::LINK_UNCHECKED : self::LINK_INVALID;
+                $result['valid'] = $valid;
+                return $result;
+            case 'script':
+                $result['status'] = self::LINK_SKIPPED;
+                $result['valid'] = true;
+                return $result;
+            case 'other':
+                // Custom schemes such as whatsapp: or skype: open apps, they cannot be checked.
+                $result['status'] = self::LINK_UNCHECKED;
+                $result['valid'] = true;
+                return $result;
         }
 
-        return true;
+        // Anchors and http links: resolve against the site and drop the fragment.
+        try {
+            $url = new moodle_url(str_starts_with($href, '#') ? qualified_me() : $href);
+        } catch (\Throwable $e) {
+            $result['status'] = self::LINK_INVALID;
+            return $result;
+        }
+        $url->set_anchor(null);
+        $target = $url->out(false);
+        $result['url'] = $target;
+
+        $fetch ??= [self::class, 'fetch_link'];
+        $response = $fetch($target, true);
+
+        // Some servers refuse HEAD requests, try again with a GET before calling the link broken.
+        if (empty($response['errno']) && \in_array((int)$response['code'], [403, 405, 501])) {
+            $response = $fetch($target, false);
+        }
+
+        $code = (int)($response['code'] ?? 0);
+        $result['code'] = $code;
+        $result['url'] = $response['url'] ?? $target;
+
+        if (!empty($response['errno']) || $code < 200 || $code >= 400) {
+            return $result;
+        }
+
+        $result['valid'] = true;
+        $result['status'] = self::LINK_OK;
+        if (!empty($response['redirects'])) {
+            $result['status'] = self::LINK_REDIRECT;
+            $final = new moodle_url($result['url']);
+            if ($url->is_local_url() && $final->compare(new moodle_url(get_login_url()), URL_MATCH_BASE)) {
+                $result['status'] = self::LINK_LOGIN;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * Request a url and report the outcome.
+     *
+     * @param string $url
+     * @param bool $head send a HEAD request (true) or a GET of the first byte (false)
+     * @return array with keys errno, code, url and redirects
+     */
+    public static function fetch_link(string $url, bool $head = true): array {
+        global $CFG;
+        require_once("$CFG->libdir/filelib.php");
+
+        $curl = new curl(['ignoresecurity' => (new moodle_url($url))->is_local_url()]);
+        $options = [
+            'CURLOPT_USERAGENT'      => core_useragent::get_moodlebot_useragent() . ' (Moodle SEO)',
+            'CURLOPT_NOBODY'         => $head,
+            'CURLOPT_CONNECTTIMEOUT' => 5,
+            'CURLOPT_TIMEOUT'        => 10,
+        ];
+        if (!$head) {
+            $curl->setHeader('Range: bytes=0-0');
+        }
+        $curl->setopt($options);
+        $curl->get($url);
+        $info = $curl->get_info();
+
+        return [
+            'errno'     => $curl->get_errno() ?: (empty($info['http_code']) ? -1 : 0),
+            'code'      => (int)($info['http_code'] ?? 0),
+            'url'       => $info['url'] ?? $url,
+            'redirects' => (int)($info['redirect_count'] ?? 0),
+        ];
     }
 
     /**
@@ -237,23 +462,10 @@ class utils {
             return $urls;
         }
 
-        $file = generator::get_site_map_url(); // Read from url to ensure access.
-        $content = @file_get_contents($file);
-        if (empty($content)) {
-            return null;
-        }
-
-        $parsed = (new xml_parser())->parse($content);
-        $xmlurls = $parsed['urlset']['#']['url'] ?? null;
-
+        // Built from the database, no request to the sitemap url.
         $urls = [];
-        $properties = ['loc', 'lastmod', 'changefreq', 'priority'];
-        foreach ($xmlurls as $url) {
-            $parsed = [];
-            foreach ($properties as $property) {
-                $parsed[$property] = reset($url['#'][$property])['#'];
-            }
-            $urls[] = $parsed;
+        foreach ((new generator())->get_entries() as $entries) {
+            array_push($urls, ...$entries);
         }
 
         return $urls;

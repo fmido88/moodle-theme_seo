@@ -40,7 +40,7 @@ if ($ADMIN->fulltree) {
         $options[$theme] = $object->get_theme_name();
     }
 
-    $settings = new admin_settingpage('themesettingseo', get_string('settings'));
+    $settings = new admin_settingpage('themesettingseo', get_string('pluginname', 'theme_seo'));
     $select =new admin_setting_configselect(
         'theme_seo/parent',
         get_string('parenttheme', 'theme_seo'),
@@ -62,4 +62,117 @@ if ($ADMIN->fulltree) {
         '',
         PARAM_TEXT
     ));
+
+    // Sharing and structured data.
+    $settings->add(new admin_setting_heading(
+        'theme_seo/sharingheading',
+        get_string('sharingheading', 'theme_seo'),
+        get_string('sharingheading_desc', 'theme_seo')
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'theme_seo/twittersite',
+        get_string('twittersite', 'theme_seo'),
+        get_string('twittersite_desc', 'theme_seo'),
+        '',
+        '/^(@[A-Za-z0-9_]{1,15})?$/'
+    ));
+
+    $settings->add(new admin_setting_configstoredfile(
+        'theme_seo/shareimage',
+        get_string('shareimage', 'theme_seo'),
+        get_string('shareimage_desc', 'theme_seo'),
+        'shareimage',
+        0,
+        ['maxfiles' => 1, 'accepted_types' => ['web_image']]
+    ));
+
+    $settings->add(new class (
+        'theme_seo/socialprofiles',
+        get_string('socialprofiles', 'theme_seo'),
+        get_string('socialprofiles_desc', 'theme_seo'),
+        '',
+        PARAM_RAW
+    ) extends admin_setting_configtextarea {
+        #[\Override]
+        public function validate($data) {
+            foreach (preg_split('/\R/', (string)$data) as $line) {
+                $line = trim($line);
+                if ($line !== '' && (!preg_match('#^https?://#i', $line) || clean_param($line, PARAM_URL) === '')) {
+                    return get_string('socialprofiles_invalid', 'theme_seo', s($line));
+                }
+            }
+            return true;
+        }
+    });
+
+    // Robots.txt and the sitemap.
+    $settings->add(new admin_setting_heading(
+        'theme_seo/robotsheading',
+        get_string('robotsheading', 'theme_seo'),
+        get_string('robotsheading_desc', 'theme_seo')
+    ));
+
+    $settings->add(new admin_setting_configtextarea(
+        'theme_seo/robotstxt',
+        get_string('robotstxt', 'theme_seo'),
+        get_string('robotstxt_desc', 'theme_seo'),
+        '',
+        PARAM_RAW
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'theme_seo/rewrite',
+        get_string('rewrite', 'theme_seo'),
+        get_string('rewrite_desc', 'theme_seo'),
+        0
+    ));
+
+    $settings->add(new \theme_seo\admin\setting_rewrite(
+        'theme_seo/rewritesetup',
+        get_string('rewritesetup', 'theme_seo'),
+        get_string('rewritesetup_desc', 'theme_seo')
+    ));
+
+    // The analyzer.
+    $settings->add(new admin_setting_heading(
+        'theme_seo/analyzerheading',
+        get_string('analyzerheading', 'theme_seo'),
+        get_string('analyzerheading_desc', 'theme_seo', (new moodle_url('/theme/seo/report.php'))->out(false))
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'theme_seo/crawlbatch',
+        get_string('crawlbatch', 'theme_seo'),
+        get_string('crawlbatch_desc', 'theme_seo'),
+        5,
+        PARAM_INT
+    ));
+
+    $settings->add(new admin_setting_configduration(
+        'theme_seo/crawlinterval',
+        get_string('crawlinterval', 'theme_seo'),
+        get_string('crawlinterval_desc', 'theme_seo'),
+        7 * DAYSECS,
+        DAYSECS
+    ));
+
+    $settings->add(new admin_setting_configpasswordunmask(
+        'theme_seo/psiapikey',
+        get_string('psiapikey', 'theme_seo'),
+        get_string('psiapikey_desc', 'theme_seo'),
+        ''
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'theme_seo/psidailylimit',
+        get_string('psidailylimit', 'theme_seo'),
+        get_string('psidailylimit_desc', 'theme_seo'),
+        100,
+        PARAM_INT
+    ));
 }
+
+// The report of the analyzer, next to the settings of the theme.
+$ADMIN->add('themes', new admin_externalpage('theme_seo_report', get_string('analysisreport', 'theme_seo'),
+    new moodle_url('/theme/seo/report.php'), 'moodle/site:config'));

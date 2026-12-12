@@ -28,8 +28,12 @@
 defined('MOODLE_INTERNAL') || die();
 
 $definitions = [
+    // Meta data computed for anonymous visitors and crawlers, keyed by md5(normalised url | language).
+    // Purged when an SEO record is saved; the ttl picks up course and category edits.
     'seo' => [
         'mode' => cache_store::MODE_APPLICATION,
+        'simplekeys' => true,
+        'ttl' => 3600,
     ],
     'validlinks' => [
         'mode' => cache_store::MODE_SESSION,

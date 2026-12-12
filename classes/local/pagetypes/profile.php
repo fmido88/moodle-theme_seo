@@ -36,8 +36,37 @@ class profile extends base {
     protected function get_user(): stdClass|false {
         global $DB;
         $id = $this->seo->get_context()->instanceid;
-        $fields = ['id', 'description', 'descriptionformat', ...\core_user\fields::get_name_fields()];
-        return $DB->get_record('user', ['id' => $id], implode(', ', $fields));
+        $fields = [
+            'id', 'description', 'descriptionformat', 'deleted', 'picture', 'imagealt', 'email',
+            ...\core_user\fields::get_name_fields(),
+        ];
+        return $DB->get_record('user', ['id' => $id], implode(', ', array_unique($fields)));
+    }
+
+    /**
+     * Whether visitors who are not logged in can see profiles on this site.
+     * @return bool
+     */
+    protected function profiles_are_public(): bool {
+        global $CFG;
+        return empty($CFG->forceloginforprofiles) && empty($CFG->forcelogin);
+    }
+
+    #[\Override()]
+    protected function og_type(): string {
+        return 'profile';
+    }
+
+    #[\Override()]
+    protected function image(): ?string {
+        global $PAGE;
+        $user = $this->get_user();
+        if (!$user || !empty($user->deleted) || empty($user->picture) || !$this->profiles_are_public()) {
+            return null;
+        }
+        $picture = new \core\output\user_picture($user);
+        $picture->size = 1;
+        return $picture->get_url($PAGE)->out(false);
     }
 
     #[\Override()]
@@ -51,8 +80,28 @@ class profile extends base {
 
     #[\Override()]
     protected function schema_markup(): ?array {
-        // Todo Add schema markup as public figure or something like that.
-        return null;
+        $user = $this->get_user();
+        if (!$user || !empty($user->deleted) || !$this->profiles_are_public()) {
+            return null;
+        }
+
+        // Only the public name, picture and description: never the email or other private fields.
+        $person = [
+            '@type' => 'Person',
+            'name'  => self::plain(fullname($user)),
+        ];
+        if ($image = $this->image()) {
+            $person['image'] = $image;
+        }
+        if (!empty($this->description) && $this->description !== utils::format_text_for_meta(fullname($user))) {
+            $person['description'] = self::plain($this->description);
+        }
+
+        return [
+            '@type'      => 'ProfilePage',
+            'url'        => $this->seo->get_canonical_url()->out(false),
+            'mainEntity' => $person,
+        ];
     }
     #[\Override()]
     public static function is_this_type(seo $seo): bool {

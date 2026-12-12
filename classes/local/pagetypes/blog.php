@@ -28,6 +28,10 @@ use theme_seo\utils;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class blog extends base {
+    /**
+     * The blog entry shown on the page.
+     * @var blog_entry|null
+     */
     protected ?blog_entry $entry;
     /**
      * Get post entry.
@@ -39,7 +43,8 @@ class blog extends base {
             return $this->entry;
         }
 
-        $id = $this->seo->get_url_params()['id'] ?? 0;
+        // A single blog entry is shown by /blog/index.php?entryid=X.
+        $id = (int)($this->seo->get_url_params()['entryid'] ?? 0);
         if (!$id) {
             return null;
         }
@@ -68,10 +73,75 @@ class blog extends base {
         return utils::format_text_for_meta($description, 'text', $format);
     }
 
+    /**
+     * The entry when it is a public single entry page, null otherwise.
+     * @return blog_entry|null
+     */
+    protected function get_public_entry(): ?blog_entry {
+        $entry = $this->get_entry();
+        return ($entry && $entry->publishstate == 'public') ? $entry : null;
+    }
+
+    #[\Override()]
+    protected function og_type(): string {
+        return $this->get_public_entry() ? 'article' : 'website';
+    }
+
+    #[\Override()]
+    protected function image(): ?string {
+        global $CFG;
+        $entry = $this->get_public_entry();
+        if (!$entry) {
+            return null;
+        }
+        require_once($CFG->libdir . '/filelib.php');
+        $context = \context_system::instance();
+        $files = get_file_storage()->get_area_files($context->id, 'blog', 'attachment', $entry->id, 'filename', false);
+        foreach ($files as $file) {
+            if ($file->is_valid_image()) {
+                return \moodle_url::make_pluginfile_url(
+                    $context->id,
+                    'blog',
+                    'attachment',
+                    $entry->id,
+                    $file->get_filepath(),
+                    $file->get_filename()
+                )->out(false);
+            }
+        }
+        return null;
+    }
+
     #[\Override()]
     protected function schema_markup(): ?array {
-        // Todo: Add schema markup for blog post as article.
-        return null;
+        global $DB;
+
+        $entry = $this->get_public_entry();
+        if (!$entry) {
+            return null;
+        }
+
+        $node = [
+            '@type'         => 'BlogPosting',
+            'headline'      => self::plain(utils::shorten_text(utils::format_string($entry->subject), 110)),
+            'url'           => $this->seo->get_canonical_url()->out(false),
+            'datePublished' => date('c', (int)$entry->created),
+            'dateModified'  => date('c', (int)($entry->lastmodified ?: $entry->created)),
+        ];
+
+        $fields = implode(', ', ['id', ...\core_user\fields::get_name_fields()]);
+        $author = $DB->get_record('user', ['id' => $entry->userid, 'deleted' => 0], $fields);
+        if ($author) {
+            $node['author'] = ['@type' => 'Person', 'name' => self::plain(fullname($author))];
+        }
+        if (!empty($this->description)) {
+            $node['description'] = self::plain($this->description);
+        }
+        if ($image = $this->image()) {
+            $node['image'] = $image;
+        }
+
+        return $node;
     }
     #[\Override()]
     public static function is_this_type(seo $seo): bool {

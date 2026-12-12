@@ -52,6 +52,8 @@ class coursecat extends base {
     #[\Override()]
     protected function description(): string {
         $category = $this->get_category();
+        global $CFG;
+        require_once($CFG->dirroot . '/course/renderer.php');
         $cathelper  = new \coursecat_helper();
 
         if (!$category) {
@@ -60,6 +62,25 @@ class coursecat extends base {
         $this->description = utils::format_text_for_meta($cathelper->get_category_formatted_description($category));
         return $this->description;
     }
+
+    #[\Override()]
+    protected function schema_markup(): ?array {
+        $category = $this->get_category();
+        if (!$category || !$category->id) {
+            return null;
+        }
+
+        $node = [
+            '@type' => 'CollectionPage',
+            'name'  => self::plain(utils::format_string($category->get_formatted_name())),
+            'url'   => $this->seo->get_canonical_url()->out(false),
+        ];
+        if (!empty($this->description)) {
+            $node['description'] = self::plain($this->description);
+        }
+        return $node;
+    }
+
     #[\Override()]
     public static function is_this_type(seo $seo): bool {
         return $seo->get_context()->contextlevel == CONTEXT_COURSECAT;

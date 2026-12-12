@@ -34,7 +34,44 @@ $functions = [
     'theme_seo_manage' => [
         'classname'    => manager_footer::class,
         'methodname'   => 'get_seo',
-        'requirelogin' => false,
+        'requirelogin' => true,
+        'ajax'         => true,
+        // Does not change the session: other requests of the page are not blocked meanwhile.
+        'readonlysession' => true,
+    ],
+    'theme_seo_test_rewrite' => [
+        'classname'    => \theme_seo\external\test_rewrite::class,
+        'methodname'   => 'execute',
+        'description'  => 'Test the rewrite rules of robots.txt and the sitemap.',
+        'type'         => 'read',
+        'capabilities' => 'moodle/site:config',
+        'ajax'         => true,
+        'readonlysession' => true,
+    ],
+    'theme_seo_analyze_page' => [
+        'classname'    => \theme_seo\external\analyze_page::class,
+        'methodname'   => 'execute',
+        'description'  => 'Analyse a page of the site as a search engine sees it.',
+        'type'         => 'write',
+        'capabilities' => 'moodle/site:config',
+        'ajax'         => true,
+        'readonlysession' => true,
+    ],
+    'theme_seo_pagespeed' => [
+        'classname'    => \theme_seo\external\pagespeed_result::class,
+        'methodname'   => 'execute',
+        'description'  => 'Run Google PageSpeed Insights on an analysed public page.',
+        'type'         => 'write',
+        'capabilities' => 'moodle/site:config',
+        'ajax'         => true,
+        'readonlysession' => true,
+    ],
+    'theme_seo_save_meta' => [
+        'classname'    => \theme_seo\external\save_meta::class,
+        'methodname'   => 'execute',
+        'description'  => 'Save the title and description of a page edited in the search result preview.',
+        'type'         => 'write',
+        'capabilities' => 'moodle/site:config',
         'ajax'         => true,
     ],
     'theme_seo_validate_link' => [
@@ -42,5 +79,7 @@ $functions = [
         'methodname'   => 'validate_links',
         'requirelogin' => true,
         'ajax'         => true,
+        // Does not change the session: other requests of the page are not blocked meanwhile.
+        'readonlysession' => true,
     ],
 ];

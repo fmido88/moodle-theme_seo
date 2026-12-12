@@ -64,16 +64,17 @@ class manager_footer extends external_api {
             'contextid' => $contextid,
         ] = self::validate_parameters(self::get_seo_parameters(), compact('url', 'contextid'));
 
+        // Only admins manage SEO. Check before anything else: building the seo object requests the page as a guest.
+        if (!is_siteadmin()) {
+            return null;
+        }
+
         $context = context::instance_by_id($contextid);
         self::validate_context($context);
 
         $PAGE->set_url($url);
 
-        // Caches the seo data.
         $seo = new seo($PAGE, new \core\url($url));
-        if (!is_siteadmin()) {
-            return null;
-        }
 
         $managerfooter = new \theme_seo\output\manager_footer($seo);
         return $managerfooter->export_for_template($PAGE->get_renderer('core'));

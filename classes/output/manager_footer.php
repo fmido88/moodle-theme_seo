@@ -69,16 +69,11 @@ class manager_footer implements renderable, templatable {
         $this->seo->is_public_page();
         $this->seo->pre_head_html();
 
-        $defaultschema = $this->seo->get_default_schema_markup();
-
+        // The manage page generates the default schema itself, it is not passed in the url.
         $manparams = [
             'pageurl' => $this->seo->get_url()->out(false),
             'contextid' => $this->seo->get_context()->id,
         ];
-
-        if (!empty($defaultschema)) {
-            $manparams['schema_markup'] = $defaultschema;
-        }
 
         $manageurl = new moodle_url('/theme/seo/manage.php', $manparams);
 
@@ -97,8 +92,6 @@ class manager_footer implements renderable, templatable {
                 'size_download' => format_float($info['size_download'] / 1024, 2),
             ];
         }
-        // var_dump($this->seo);
-        // die;
         $context = [
             'public'      => $this->seo->is_public_page(),
             'indexable'   => $this->seo->is_indexable(),

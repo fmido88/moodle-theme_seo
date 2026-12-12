@@ -29,38 +29,39 @@
         }}width: 100%;{{!
         }}text-align: end;{{!
         }}background: none;{{!
+        }}color: inherit;{{!
         }}border: none;{{!
         }}cursor: pointer;">
     {{#str}}seotoggler, theme_seo{{/str}}
 </button>
 
-<div class="seo-manager-footer__content" style="display:none;overflow-y: auto; max-height: 32rem;margin: 10px 0 0 0;">
+<div class="seo-manager-footer__content" data-bs-theme="light" style="display:none;overflow-y: auto; max-height: 32rem;margin: 10px 0 0 0;background-color: #fff;color: #212529;padding: 10px;border-radius: 10px;">
     <h4>{{#str}} seoinfo, theme_seo {{/str}}</h4>
     {{#managable}}
     <div>{{{managerbutton}}}</div>
     <br>
     {{/managable}}
     <dl class="seo-info">
-        <dt {{^public}}style="color: red;"{{/public}}>
+        <dt {{^public}}style="color: #b91c1c;"{{/public}}>
             {{#str}} public, theme_seo {{/str}}:
         </dt>
-        <dd {{^public}}style="color: red;"{{/public}}>
+        <dd {{^public}}style="color: #b91c1c;"{{/public}}>
             {{#public}}{{#str}}yes{{/str}}{{/public}}
             {{^public}}{{#str}}no{{/str}}{{/public}}
         </dd>
 
-        <dt {{^indexable}}style="color:red;"{{/indexable}}>
+        <dt {{^indexable}}style="color: #b91c1c;"{{/indexable}}>
             {{#str}} indexable, theme_seo {{/str}}:
         </dt>
-        <dd {{^indexable}}style="color:red;"{{/indexable}}>
+        <dd {{^indexable}}style="color: #b91c1c;"{{/indexable}}>
             {{#indexable}}{{#str}} yes{{/str}}{{/indexable}}
             {{^indexable}}{{#str}}no{{/str}}{{/indexable}}
         </dd>
 
-        <dt {{#redirected}}style="color:red;"{{/redirected}}>
+        <dt {{#redirected}}style="color: #b91c1c;"{{/redirected}}>
             {{#str}} redirected, theme_seo {{/str}}:
         </dt>
-        <dd {{#redirected}}style="color:red;"{{/redirected}}>
+        <dd {{#redirected}}style="color: #b91c1c;"{{/redirected}}>
             {{#redirected}}{{#str}}yes{{/str}}{{/redirected}}
             {{^redirected}}{{#str}}no{{/str}}{{/redirected}}
         </dd>

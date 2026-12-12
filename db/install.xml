@@ -20,6 +20,7 @@
         <FIELD NAME="overridetitle" TYPE="int" LENGTH="1" NOTNULL="false" DEFAULT="2" SEQUENCE="false" COMMENT="Override the page title 0: override if not exist 1: replace (not recommended) 2: concatenate"/>
         <FIELD NAME="insitemap" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false"/>
         <FIELD NAME="schema_markup" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="robots" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Extra robots meta directives, comma separated"/>
         <FIELD NAME="usermodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
@@ -29,6 +30,33 @@
         <KEY NAME="usermodified" TYPE="foreign" FIELDS="usermodified" REFTABLE="user" REFFIELDS="id"/>
         <KEY NAME="contextid" TYPE="foreign" FIELDS="contextid" REFTABLE="context" REFFIELDS="id"/>
       </KEYS>
+    </TABLE>
+    <TABLE NAME="theme_seo_analysis" COMMENT="Results of the SEO analyzer, one row per analysed url">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="urlhash" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="sha1 of the normalised url"/>
+        <FIELD NAME="url" TYPE="char" LENGTH="1333" NOTNULL="true" SEQUENCE="false" COMMENT="The analysed url"/>
+        <FIELD NAME="score" TYPE="int" LENGTH="3" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Score from 0 to 100"/>
+        <FIELD NAME="keyword" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="The focus keyword of the page"/>
+        <FIELD NAME="problems" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Number of problems found"/>
+        <FIELD NAME="warnings" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Number of warnings found"/>
+        <FIELD NAME="results" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Results of the checks as json"/>
+        <FIELD NAME="pagedata" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="What was read from the page as json"/>
+        <FIELD NAME="psi" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="PageSpeed Insights results by strategy as json"/>
+        <FIELD NAME="psiscore" TYPE="int" LENGTH="3" NOTNULL="false" SEQUENCE="false" COMMENT="Mobile performance score of PageSpeed Insights"/>
+        <FIELD NAME="timeanalysed" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="usermodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="urlhash" UNIQUE="true" FIELDS="urlhash"/>
+        <INDEX NAME="timeanalysed" UNIQUE="false" FIELDS="timeanalysed"/>
+        <INDEX NAME="score" UNIQUE="false" FIELDS="score"/>
+      </INDEXES>
     </TABLE>
   </TABLES>
 </XMLDB>

@@ -17,15 +17,25 @@
 {{!
     @template theme_seo/links-list
 
-    TODO describe template links-list
+    The links of a page with the result of their check.
 
     Example context (json):
     {
+        "links": [
+            {"href": "https://moodle.org", "text": "Moodle", "valid": true, "status": "ok", "statuslabel": "OK", "code": 200,
+             "finalurl": "https://moodle.org", "clickable": true},
+            {"href": "mailto:a@b", "text": "Mail", "valid": false, "status": "invalid", "statuslabel": "Malformed", "code": 0,
+             "finalurl": "mailto:a@b", "clickable": true}
+        ]
     }
 }}
 {{#links}}
-    <li class="{{^valid}}text-danger{{/valid}}{{#valid}}text-success{{/valid}}">
-        <a href="{{href}}">{{#text}}{{.}}{{/text}}{{^text}}{{href}}{{/text}}</a>
-        {{^valid}}<b>({{#str}} invalid, theme_seo {{/str}})</b>{{/valid}}
+    <li class="{{^valid}}text-danger{{/valid}}{{#valid}}text-success{{/valid}}" data-link-status="{{status}}">
+        {{#clickable}}<a href="{{href}}">{{#text}}{{.}}{{/text}}{{^text}}{{href}}{{/text}}</a>{{/clickable}}
+        {{^clickable}}<span>{{#text}}{{.}}{{/text}}{{^text}}{{href}}{{/text}}</span>{{/clickable}}
+        {{#status}}
+            <span class="badge {{^valid}}bg-danger{{/valid}}{{#valid}}bg-secondary{{/valid}}">{{statuslabel}}{{#code}} {{code}}{{/code}}</span>
+        {{/status}}
+        {{^status}}{{^valid}}<b>({{#str}} invalid, theme_seo {{/str}})</b>{{/valid}}{{/status}}
     </li>
 {{/links}}

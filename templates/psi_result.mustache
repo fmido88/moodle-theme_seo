@@ -1,0 +1,40 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_seo/psi_result
+
+    One PageSpeed Insights result.
+
+    Example context (json):
+    {
+        "strategy": "mobile",
+        "time": 1765000000,
+        "categories": [{"name": "Performance", "score": 87, "level": "average", "badgeclass": "bg-warning text-dark"}],
+        "metrics": [{"name": "Largest Contentful Paint", "value": "2.1 s"}]
+    }
+}}
+<div class="theme-seo-psi border rounded p-2 mb-2" data-strategy="{{strategy}}">
+    <div class="fw-bold mb-1">{{strategy}} · {{#userdate}} {{time}}, {{#str}} strftimedatetimeshort, core_langconfig {{/str}} {{/userdate}}</div>
+    <div class="d-flex flex-wrap gap-2 mb-1">
+        {{#categories}}
+            <span class="badge {{badgeclass}}" data-level="{{level}}">{{name}}: {{score}}</span>
+        {{/categories}}
+    </div>
+    <ul class="mb-0 small">
+        {{#metrics}}<li>{{name}}: {{value}}</li>{{/metrics}}
+    </ul>
+</div>

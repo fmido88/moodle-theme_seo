@@ -141,16 +141,16 @@ class core_renderer extends theme_seo_parent_core_renderer {
             return parent::footer();
         }
 
-        if (isloggedin() && !isguestuser()) {
-            $this->page->requires->js_call_amd('theme_seo/manager-footer', 'init', [
-                'contextId'   => $this->get_seo()->get_context()->id,
-                'countrycode' => utils::get_country(),
-            ]);
-        }
-
+        // The SEO manager is for admins only: nothing is loaded or requested for anyone else.
         if (!is_siteadmin()) {
             return parent::footer();
         }
+
+        // The panel data (which tests the page as a guest) is only fetched when the admin opens it.
+        $this->page->requires->js_call_amd('theme_seo/manager-footer', 'init', [
+            'contextId'   => $this->get_seo()->get_context()->id,
+            'countrycode' => utils::get_country(),
+        ]);
 
         $placeholder = $this->render_from_template('theme_seo/seo-manager-placeholder', []);
 

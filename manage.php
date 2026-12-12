@@ -23,6 +23,7 @@
  */
 
 use theme_seo\form\manager;
+use theme_seo\seo;
 use theme_seo\utils;
 
 require('../../config.php');
@@ -39,21 +40,30 @@ if ($pageurl = optional_param('pageurl', null, PARAM_LOCALURL)) {
 }
 
 $contextid = required_param('contextid', PARAM_INT);
-$schemamarkup = optional_param('schema_markup', null, PARAM_TEXT);
+$context = context::instance_by_id($contextid);
 
 $url = new moodle_url('/theme/seo/manage.php', ['pageurl' => $pageurl->out(false), 'contextid' => $contextid]);
 
 $PAGE->set_url($url);
-$PAGE->set_context(context::instance_by_id($contextid));
+$PAGE->set_context($context);
 
 $title = get_string('seomanage', 'theme_seo');
 $PAGE->set_heading($title);
 $PAGE->set_title($title);
 
 $pagepath = utils::extract_url_path($pageurl);
+$pageparams = utils::normalise_params($pageurl->params());
 
-$pageparams = $pageurl->params();
-core_collator::ksort($pageparams);
+// The generated schema of the managed page, as a starting point for the admin.
+$schemamarkup = null;
+try {
+    $targetpage = new moodle_page();
+    $targetpage->set_context($context);
+    $targetpage->set_url($pageurl);
+    $schemamarkup = (new seo($targetpage, $pageurl))->get_default_schema_markup() ?: null;
+} catch (\Throwable $e) {
+    debugging('Cannot generate the default schema markup: ' . $e->getMessage(), DEBUG_DEVELOPER);
+}
 
 $form = new manager(null, [
     'pagepath'      => $pagepath,
@@ -62,31 +72,53 @@ $form = new manager(null, [
     'schema_markup' => $schemamarkup,
 ]);
 
-if ($records = $DB->get_records('theme_seo', ['page_path' => $pagepath])) {
-    foreach ($records as $record) {
-        if (!empty($record->page_params)) {
-            $pageparams = array_map('trim', json_decode($record->page_params, true));
-            if (array_intersect($pageparams, $pageurl->params()) == $pageparams) {
-                $form->set_data($record);
-                break;
-            }
-        }
+// Only the record of exactly this url is edited, records of other parameters stay untouched.
+$records = $DB->get_records('theme_seo', ['page_path' => $pagepath]);
+if ($record = utils::match_record($records, $pageparams, true)) {
+    $formdata = clone $record;
+    $stored = seo::parse_robots($record->robots ?? '');
+    foreach (seo::ROBOTS_OPTIONS as $key => $directive) {
+        $formdata->{"robots_{$key}"} = \in_array($directive, $stored) ? 1 : 0;
     }
+    if (empty($formdata->schema_markup)) {
+        // Keep the generated schema as the default.
+        unset($formdata->schema_markup);
+    }
+    $form->set_data($formdata);
 }
 
 if ($form->is_cancelled()) {
     redirect($pageurl);
 } else if ($data = $form->get_data()) {
-    if (empty($data->indexable)) {
-        $data->indexable = 0;
+    $data->indexable = empty($data->indexable) ? 0 : 1;
+    $data->page_path = $pagepath;
+    $data->page_params = json_encode($pageparams);
+    $data->contextid = $contextid;
+    $data->usermodified = $USER->id;
+    $data->timemodified = time();
+    if (isset($data->schema_markup) && trim($data->schema_markup) === '') {
+        $data->schema_markup = null;
     }
+    // The chosen robots directives are stored as a comma list in one column.
+    $chosen = [];
+    foreach (seo::ROBOTS_OPTIONS as $key => $directive) {
+        if (!empty($data->{"robots_{$key}"})) {
+            $chosen[] = $directive;
+        }
+        unset($data->{"robots_{$key}"});
+    }
+    $data->robots = $chosen ? implode(',', $chosen) : null;
 
-    if (!empty($data->id)) {
+    if ($record) {
+        $data->id = $record->id;
         $DB->update_record('theme_seo', $data);
     } else {
+        unset($data->id);
+        $data->timecreated = $data->timemodified;
         $DB->insert_record('theme_seo', $data);
     }
 
+    seo::purge_cache();
     redirect($pageurl);
 }
 

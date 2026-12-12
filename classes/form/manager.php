@@ -56,7 +56,9 @@ class manager extends \moodleform {
         $mform->addElement('textarea', 'meta_description', get_string('meta_description', 'theme_seo'));
         $mform->setType('meta_description', PARAM_TEXT);
 
-        $mform->addElement('select', 'descriptionoverride', get_string('descriptionoverride', 'theme_seo'), $overrideoptions);
+        $mform->addElement('select', 'overridedesc', get_string('descriptionoverride', 'theme_seo'), $overrideoptions);
+        $mform->setDefault('overridedesc', seo::OVERRIDE_CONCAT);
+        $mform->setDefault('overridetitle', seo::OVERRIDE_CONCAT);
 
         $mform->addElement('text', 'main_keyword', get_string('main_keyword', 'theme_seo'));
         $mform->setType('main_keyword', PARAM_TEXT);
@@ -65,11 +67,17 @@ class manager extends \moodleform {
         $mform->setType('sub_keywords', PARAM_TEXT);
 
         $mform->addElement('select', 'overridekeys', get_string('keywordsoverride', 'theme_seo'), $overrideoptions);
+        $mform->setDefault('overridekeys', seo::OVERRIDE_CONCAT);
 
         $mform->addElement('advcheckbox', 'insitemap', get_string('insitemap', 'theme_seo'));
         $mform->setDefault('insitemap', 1);
 
-        $mform->addElement('textarea', 'schema_markup', get_string('schema_markup', 'theme_seo'));
+        foreach (array_keys(seo::ROBOTS_OPTIONS) as $key) {
+            $mform->addElement('advcheckbox', "robots_{$key}", get_string("robots_{$key}", 'theme_seo'));
+        }
+
+        $mform->addElement('textarea', 'schema_markup', get_string('schema_markup', 'theme_seo'), ['rows' => 10, 'cols' => 60]);
+        $mform->setType('schema_markup', PARAM_RAW);
         $mform->setAdvanced('schema_markup', true);
 
         if (!empty($data['schema_markup'])) {
@@ -97,10 +105,12 @@ class manager extends \moodleform {
     #[\Override()]
     public function validation($data, $files) {
         $errors = parent::validation($data, $files);
-        if (!empty($data['schema_markup'])) {
-            $schema = @json_encode($data['schema_markup']);
-            if (empty($schema)) {
-                $errors['schema_markup'] = json_last_error_msg();
+        if (isset($data['schema_markup']) && trim($data['schema_markup']) !== '') {
+            $schema = json_decode($data['schema_markup'], true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                $errors['schema_markup'] = get_string('invalidschema', 'theme_seo', json_last_error_msg());
+            } else if (!\is_array($schema)) {
+                $errors['schema_markup'] = get_string('invalidschema', 'theme_seo', 'not a JSON object');
             }
         }
         return $errors;

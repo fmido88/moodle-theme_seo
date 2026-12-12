@@ -93,5 +93,50 @@ function xmldb_theme_seo_upgrade($oldversion) {
         // Seo savepoint reached.
         upgrade_plugin_savepoint(true, 2026041201, 'theme', 'seo');
     }
+
+    if ($oldversion < 2026121000) {
+        // The rules of robots.txt are now a setting: keep the ones written in the file, without the sitemap line.
+        global $CFG;
+        $file = $CFG->dirroot . '/robots.txt';
+        if (get_config('theme_seo', 'robotstxt') === false && is_readable($file)) {
+            $rules = preg_replace('/^[ \t]*Sitemap:.*(\r?\n)?/mi', '', (string)file_get_contents($file));
+            set_config('robotstxt', trim($rules), 'theme_seo');
+        }
+
+        // Extra robots directives chosen per page.
+        $table = new xmldb_table('theme_seo');
+        $field = new xmldb_field('robots', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'schema_markup');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Results of the analyzer.
+        $table = new xmldb_table('theme_seo_analysis');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('urlhash', XMLDB_TYPE_CHAR, '40', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('url', XMLDB_TYPE_CHAR, '1333', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('score', XMLDB_TYPE_INTEGER, '3', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('keyword', XMLDB_TYPE_CHAR, '255', null, null, null, null);
+        $table->add_field('problems', XMLDB_TYPE_INTEGER, '4', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('warnings', XMLDB_TYPE_INTEGER, '4', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('results', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_field('pagedata', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_field('psi', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_field('psiscore', XMLDB_TYPE_INTEGER, '3', null, null, null, null);
+        $table->add_field('timeanalysed', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('usermodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_index('urlhash', XMLDB_INDEX_UNIQUE, ['urlhash']);
+        $table->add_index('timeanalysed', XMLDB_INDEX_NOTUNIQUE, ['timeanalysed']);
+        $table->add_index('score', XMLDB_INDEX_NOTUNIQUE, ['score']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        upgrade_plugin_savepoint(true, 2026121000, 'theme', 'seo');
+    }
+
     return true;
 }

@@ -39,8 +39,8 @@ class sitemap extends \core\task\scheduled_task {
      * @return void
      */
     public function execute() {
-        $generator = new generator;
-        $generator->generate_sitemap();
-        generator::update_robots_txt();
+        foreach ((new generator())->update() as $line) {
+            mtrace($line);
+        }
     }
 }

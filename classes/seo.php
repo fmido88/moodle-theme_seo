@@ -67,7 +67,56 @@ class seo implements cacheable_object_interface {
      *      indexable:       int|bool
      * }
      */
-    protected stdClass $record;
+    protected ?stdClass $record = null;
+
+    /**
+     * Whether the record lookup already happened (the record may still be null).
+     * @var bool
+     */
+    protected bool $recordloaded = false;
+
+    /**
+     * Properties restored from the application cache.
+     * @var string[]
+     */
+    protected const CACHED_PROPERTIES = [
+        'record', 'recordloaded', 'indexable', 'keywords', 'description', 'schemamarkup', 'title', 'image', 'ogtype',
+    ];
+
+    /**
+     * Extra robots directives the admin can choose per page: form field key => directive.
+     * index/noindex is driven by the indexable flag, follow is the default.
+     * @var string[]
+     */
+    public const ROBOTS_OPTIONS = [
+        'nofollow'        => 'nofollow',
+        'noarchive'       => 'noarchive',
+        'nosnippet'       => 'nosnippet',
+        'noimageindex'    => 'noimageindex',
+        'notranslate'     => 'notranslate',
+        'maximagepreview' => 'max-image-preview:large',
+    ];
+
+    /**
+     * Url parameters that never change the content of a page, so they are not part of its canonical url.
+     * @var string[]
+     */
+    protected const NON_CANONICAL_PARAMS = [
+        'sesskey', 'lang', 'redirect', 'ignore_seo_check', 'utm_source', 'utm_medium', 'utm_campaign',
+        'utm_term', 'utm_content', 'fbclid', 'gclid',
+    ];
+
+    /**
+     * The image of the page (absolute or site relative url), empty to use the default image.
+     * @var string
+     */
+    protected string $image = '';
+
+    /**
+     * The Open Graph type of the page.
+     * @var string
+     */
+    protected string $ogtype = 'website';
 
     /**
      * Is the page public or not.
@@ -193,7 +242,8 @@ class seo implements cacheable_object_interface {
             $pageurl = $this->page->has_set_url() ? $this->page->url : qualified_me();
         }
 
-        $this->pageurl = new moodle_url($pageurl);
+        // A clone keeps the slash argument, new moodle_url($url) drops it.
+        $this->pageurl = $pageurl instanceof moodle_url ? clone $pageurl : new moodle_url($pageurl);
 
         if (self::is_testing()) {
             // Don't load cached data or perform another curl request
@@ -202,9 +252,9 @@ class seo implements cacheable_object_interface {
         }
 
         if (!empty($cacheddata)) {
-            foreach ($cacheddata as $key => $value) {
-                if (property_exists($this, $key)) {
-                    $this->$key = $value;
+            foreach (self::CACHED_PROPERTIES as $key) {
+                if (isset($cacheddata->$key)) {
+                    $this->$key = $cacheddata->$key;
                 }
             }
         }
@@ -227,74 +277,81 @@ class seo implements cacheable_object_interface {
             }
         }
 
-        $this->load_record();
-        // Only update caches from the ajax request.
-        !AJAX_SCRIPT || $this->update_cached();
+        if (!$this->recordloaded) {
+            $this->load_record();
+        }
     }
 
     /**
-     * Prepare the class to cache.
+     * Prepare the class to cache: only the computed meta data, never page or user state.
      * @return stdClass
      */
     public function prepare_to_cache() {
         $data = new stdClass();
-        $data->ispublic = $this->is_public_page();
-        $data->redirect = $this->is_redirected();
-        $data->redirecturl = $this->redirecturl;
-        $data->indexable = $this->is_indexable();
-        $data->pageurl = $this->get_url()->out(false);
-
-        // For now we just store the main properties of the page to avoid testing the page through curl
-        // which delay the page loading significantly. Now the testing is through ajax only.
-        // Don't store content or curlinfo yet as it is only needed in testing the page which not use cache.
-
-        // Caching schema markup, description, keywords and record data.
-        $metaproperties = ['record', 'keywords', 'description', 'schemamarkup', 'title'];
-
-        foreach ($metaproperties as $property) {
+        foreach (self::CACHED_PROPERTIES as $property) {
             if (isset($this->$property)) {
                 $data->$property = $this->$property;
             }
         }
-
-        $page = new stdClass();
-        $page->title = $this->page->title;
-        $page->heading = $this->page->heading;
-        $page->contextid = $this->get_context()->id;
-        $page->url = $this->page->has_set_url() ? $this->page->url->out(false) : null;
-        $page->pagetype = $this->page->pagetype;
-        $page->course = $this->page->course;
-
-        $data->page = $page;
-
         return $data;
     }
 
     /**
-     * Restore the class from the cache.
+     * Restore the class from the cache, for the page being rendered.
      * @param  stdClass $data
      * @return seo
      */
     public static function wake_from_cache($data) {
-        $cachedpage = fullclone($data->page);
-        unset($data->page);
+        return new self(null, null, $data);
+    }
 
-        if (AJAX_SCRIPT) {
-            $page = new moodle_page();
-
-            $context = \core\context::instance_by_id($cachedpage->contextid);
-            $page->set_context($context);
-
-            foreach ($cachedpage as $key => $value) {
-                if (empty($value)) {
-                    continue;
-                }
-                $method = "set_{$key}";
-                $page->$method($value);
-            }
+    /**
+     * Whether the application cache may be used in this request.
+     *
+     * Only anonymous visitors and guests (which is what crawlers are) read or fill the cache:
+     * their meta tags are the same for everyone, while the formatted text of a logged in user
+     * may depend on their permissions.
+     *
+     * @return bool
+     */
+    public static function can_use_cache(): bool {
+        if (AJAX_SCRIPT || CLI_SCRIPT || self::is_testing()) {
+            return false;
         }
+        return !isloggedin() || isguestuser();
+    }
 
-        return new self($page ?? null, null, $data);
+    /**
+     * The cache key of a url: its normalised form and the current language.
+     * @param  moodle_url|string $url
+     * @return string
+     */
+    public static function get_cache_key(moodle_url|string $url): string {
+        // Keep the slash argument: /local/pg/p.php/about and /local/pg/p.php/contact are different pages.
+        // (new moodle_url($url) and remove_all_params() both drop it.)
+        $url = $url instanceof moodle_url ? clone $url : new moodle_url($url);
+        $params = utils::normalise_params($url->params());
+        $url->remove_params(array_keys($url->params()));
+        $url->set_anchor(null);
+        $url->params($params);
+        return md5($url->out(false) . '|' . current_language());
+    }
+
+    /**
+     * Forget every cached SEO instance (after a record changed).
+     * @return void
+     */
+    public static function purge_cache(): void {
+        self::$cached = [];
+        cache::make('theme_seo', 'seo')->purge();
+    }
+
+    /**
+     * The stored SEO record applying to this page, if any.
+     * @return ?stdClass
+     */
+    public function get_record(): ?stdClass {
+        return $this->record;
     }
 
     /**
@@ -320,38 +377,37 @@ class seo implements cacheable_object_interface {
      * @return seo
      */
     public static function get(moodle_url|string $url, ?moodle_page $page = null): self {
-        $url = new moodle_url($url);
-        $key = md5($url->out(false));
+        $key = self::get_cache_key($url);
 
         if (isset(self::$cached[$key])) {
             return self::$cached[$key];
         }
 
-        $cache = cache::make('theme_seo', 'seo');
-
-        if ($seo = $cache->get($key)) {
-            return $seo;
+        if (self::can_use_cache() && ($page === null || $page === $GLOBALS['PAGE'])) {
+            $seo = cache::make('theme_seo', 'seo')->get($key);
+            if ($seo instanceof self) {
+                self::$cached[$key] = $seo;
+                return $seo;
+            }
         }
 
         $seo = new self($page, $url);
+        self::$cached[$key] = $seo;
 
         return $seo;
     }
 
     /**
-     * Update the cached SEO instance.
+     * Store the computed meta data in the application cache, for the next anonymous visitors.
      * @return void
      */
     public function update_cached(): void {
-        if ($this->ispublic === null) {
-            // Not loaded to be cached.
+        if (!self::can_use_cache() || $this->page !== $GLOBALS['PAGE']) {
             return;
         }
-        $key = md5($this->get_url()->out(false));
-
+        $key = self::get_cache_key($this->pageurl);
         self::$cached[$key] = $this;
-        $cache = cache::make('theme_seo', 'seo');
-        $cache->set('seo', $this);
+        cache::make('theme_seo', 'seo')->set($key, $this);
     }
 
     /**
@@ -360,12 +416,7 @@ class seo implements cacheable_object_interface {
      * @return void
      */
     public function set_context(context $context) {
-        $oldid = $this->context->id;
         $this->context = $context;
-        $newid = $this->context->id;
-        if ($oldid != $newid) {
-            $this->update_cached();
-        }
     }
 
     /**
@@ -375,41 +426,12 @@ class seo implements cacheable_object_interface {
     private function load_record(): void {
         global $DB;
 
-        if (!$DB->get_manager()->table_exists('theme_seo')) {
+        $this->recordloaded = true;
+        if (during_initial_install() || !$DB->get_manager()->table_exists('theme_seo')) {
             return;
         }
-
-        $pagepathlike = $DB->sql_like('seo.page_path', ':pagepath', false, false);
-
-        $sql = "SELECT *
-                FROM {theme_seo} seo
-                WHERE $pagepathlike
-                ORDER BY seo.page_params ASC";
-        $pagepath = $this->get_page_url_path();
-
-        $urlparams = $this->get_url_params();
-
-        $params = ['pagepath' => $DB->sql_like_escape($pagepath)];
-        $records = $DB->get_records_sql($sql, $params);
-
-        foreach ($records as $record) {
-            if (empty($record->page_params)) {
-                $this->record = $record;
-                break;
-            }
-
-            // Record with no page params overrides all.
-            $pageparams = @json_decode($record->page_params, true);
-
-            if (empty($pageparams)) {
-                $this->record = $record;
-                break;
-            }
-
-            if (array_intersect_assoc($urlparams, $pageparams) == $pageparams) {
-                $this->record = $record;
-            }
-        }
+        $records = $DB->get_records('theme_seo', ['page_path' => $this->get_page_url_path()]);
+        $this->record = utils::match_record($records, $this->get_url_params());
     }
 
     /**
@@ -632,14 +654,16 @@ class seo implements cacheable_object_interface {
         if ($url === null) {
             return $url;
         }
+        // Keep the slash argument (/local/pg/p.php/about): new moodle_url($url) and remove_all_params() drop it.
         $url = clone $url;
         $params = $url->params();
-        $url->remove_all_params();
+        $url->remove_params(array_keys($params));
         core_collator::ksort($params);
+        $url->params($params);
 
         // Todo: we actully should exclude some non-important parameter like 'redirect'
         // in the homepage and other to avoid multiple instances for the same page.
-        return new moodle_url($url, $params);
+        return $url;
     }
 
     /**
@@ -702,14 +726,227 @@ class seo implements cacheable_object_interface {
     }
 
     /**
+     * Parse a stored list of robots directives, dropping everything that is not an allowed option.
+     * @param  ?string  $stored comma separated directives
+     * @return string[] the valid directives, in the order of ROBOTS_OPTIONS
+     */
+    public static function parse_robots(?string $stored): array {
+        $given = array_map(fn ($item) => strtolower(trim($item)), explode(',', (string)$stored));
+        return array_values(array_intersect(array_values(self::ROBOTS_OPTIONS), $given));
+    }
+
+    /**
+     * Convert a Moodle language code to a BCP 47 tag (pt_br becomes pt-BR).
+     * @param  string $code
+     * @return string
+     */
+    public static function to_bcp47(string $code): string {
+        $code = strtolower(str_replace('-', '_', $code));
+        $special = ['sr_lt' => 'sr-Latn', 'sr_cr' => 'sr-Cyrl', 'ca_valencia' => 'ca-valencia'];
+        if (isset($special[$code])) {
+            return $special[$code];
+        }
+        $parts = explode('_', $code);
+        if (\count($parts) > 1 && \strlen($parts[1]) === 2 && !\in_array($code, ['de_du'])) {
+            return $parts[0] . '-' . strtoupper($parts[1]);
+        }
+        // Informal variants such as de_du and de_kids are plain language tags.
+        return $parts[0];
+    }
+
+    /**
+     * Convert a Moodle language code to an Open Graph locale (ll_CC when the country is known).
+     * @param  string $code
+     * @return string
+     */
+    public static function to_og_locale(string $code): string {
+        global $CFG;
+        $tag = self::to_bcp47($code);
+        if (str_contains($tag, '-')) {
+            return str_replace('-', '_', $tag);
+        }
+        if (!empty($CFG->country) && preg_match('/^[A-Za-z]{2}$/', $CFG->country)) {
+            return $tag . '_' . strtoupper($CFG->country);
+        }
+        return $tag;
+    }
+
+    /**
+     * Set the page specific image (used by og:image and twitter:image).
+     * @param  string $url
+     * @return void
+     */
+    public function set_image(string $url): void {
+        $this->image = $url;
+    }
+
+    /**
+     * Set the Open Graph type of the page.
+     * @param  string $type website, article or profile
+     * @return void
+     */
+    public function set_og_type(string $type): void {
+        $this->ogtype = $type;
+    }
+
+    /**
+     * Get the absolute image url of the page: its own image, then the default share image, then the site logo.
+     * @return string empty when the site has no image at all
+     */
+    public function get_image_url(): string {
+        global $CFG;
+
+        $image = $this->image;
+
+        if ($image === '') {
+            $file = get_config('theme_seo', 'shareimage');
+            if (!empty($file)) {
+                $image = moodle_url::make_pluginfile_url(
+                    \context_system::instance()->id,
+                    'theme_seo',
+                    'shareimage',
+                    theme_get_revision(),
+                    '/',
+                    ltrim($file, '/')
+                )->out(false);
+            }
+        }
+
+        if ($image === '') {
+            $renderer = $this->page->get_renderer('core');
+            $logo = method_exists($renderer, 'get_logo_url') ? $renderer->get_logo_url() : false;
+            $image = $logo ? $logo->out(false) : '';
+        }
+
+        if ($image === '') {
+            return '';
+        }
+
+        return (new moodle_url($image))->out(false);
+    }
+
+    /**
+     * The clean url of the page: without session or tracking parameters and anchor.
+     * @return moodle_url
+     */
+    public function get_canonical_url(): moodle_url {
+        $url = clone $this->get_url();
+        $url->remove_params(self::NON_CANONICAL_PARAMS);
+        $url->set_anchor(null);
+        return $url;
+    }
+
+    /**
+     * Build a meta tag with escaped content.
+     * @param  string $attribute name or property
+     * @param  string $key
+     * @param  string $content
+     * @return string
+     */
+    protected static function meta_tag(string $attribute, string $key, string $content): string {
+        return "<meta {$attribute}=\"" . s($key) . "\" content=\"" . s($content) . "\">\n";
+    }
+
+    /**
+     * Turn an escaped text back to plain text, to escape it once in a tag.
+     * @param  string $text
+     * @return string
+     */
+    protected static function unescape(string $text): string {
+        return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    /**
+     * Get the canonical link and the hreflang alternates.
+     * @return string
+     */
+    protected function get_canonical_tags(): string {
+        global $CFG;
+
+        $canonical = $this->get_canonical_url();
+        $href = $canonical->out(false);
+        $output = '<link rel="canonical" href="' . s($href) . "\">\n";
+
+        if (empty($CFG->langmenu)) {
+            return $output;
+        }
+
+        $languages = array_keys(get_string_manager()->get_list_of_translations());
+        if (\count($languages) < 2) {
+            return $output;
+        }
+
+        $seen = [];
+        foreach ($languages as $code) {
+            $tag = self::to_bcp47($code);
+            if (isset($seen[$tag])) {
+                continue;
+            }
+            $seen[$tag] = true;
+            $alternate = clone $canonical;
+            $alternate->param('lang', $code);
+            $output .= '<link rel="alternate" hreflang="' . s($tag) . '" href="' . s($alternate->out(false)) . "\">\n";
+        }
+        $output .= '<link rel="alternate" hreflang="x-default" href="' . s($href) . "\">\n";
+
+        return $output;
+    }
+
+    /**
+     * Get the Open Graph and Twitter card tags.
+     * @return string
+     */
+    protected function get_social_tags(): string {
+        global $SITE;
+
+        // The title and description are already escaped, meta_tag() escapes them.
+        $title = self::unescape(strip_tags($this->page_title()));
+        $description = self::unescape($this->get_description_text());
+        $image = $this->get_image_url();
+        $url = $this->get_canonical_url()->out(false);
+
+        $output = self::meta_tag('property', 'og:title', $title);
+        if ($description !== '') {
+            $output .= self::meta_tag('property', 'og:description', $description);
+        }
+        $output .= self::meta_tag('property', 'og:url', $url);
+        $output .= self::meta_tag('property', 'og:type', $this->ogtype);
+        $output .= self::meta_tag('property', 'og:site_name', self::unescape(strip_tags(utils::format_string($SITE->fullname))));
+        $output .= self::meta_tag('property', 'og:locale', self::to_og_locale(current_language()));
+        if ($image !== '') {
+            $output .= self::meta_tag('property', 'og:image', $image);
+        }
+
+        $output .= self::meta_tag('name', 'twitter:card', $image !== '' ? 'summary_large_image' : 'summary');
+        $output .= self::meta_tag('name', 'twitter:title', $title);
+        if ($description !== '') {
+            $output .= self::meta_tag('name', 'twitter:description', $description);
+        }
+        if ($image !== '') {
+            $output .= self::meta_tag('name', 'twitter:image', $image);
+        }
+        $handle = trim((string)get_config('theme_seo', 'twittersite'));
+        if ($handle !== '') {
+            $output .= self::meta_tag('name', 'twitter:site', $handle);
+        }
+
+        return $output;
+    }
+
+    /**
      * Get the robots meta tag to be added.
      * @return string
      */
     protected function get_robots_meta(): string {
         $instructions = [];
         $instructions[] = $this->is_indexable() ? 'index' : 'noindex';
-        $instructions[] = 'follow';
-        // Todo: add advanced options in the page settings to override the robots tag.
+        $extra = self::parse_robots($this->record->robots ?? '');
+        $instructions[] = \in_array('nofollow', $extra) ? 'nofollow' : 'follow';
+        foreach ($extra as $directive) {
+            if ($directive !== 'nofollow') {
+                $instructions[] = $directive;
+            }
+        }
         $content = implode(', ', $instructions);
 
         return "<meta name=\"robots\" content=\"$content\" />";
@@ -756,6 +993,8 @@ class seo implements cacheable_object_interface {
 
             $output .= $this->get_keywords_meta();
             $output .= $this->get_description_meta();
+            $output .= $this->get_canonical_tags();
+            $output .= $this->get_social_tags();
             $output .= $this->get_schema_markup_tag();
 
             $this->metaadded = true;
@@ -862,6 +1101,28 @@ class seo implements cacheable_object_interface {
         }
 
         $this->keywords = array_unique([...$storedkeys, ...$keywords]);
+    }
+
+    /**
+     * Add the keywords chosen by the author of the page (a local_pg page for example).
+     *
+     * They come after the keywords of the SEO record, which wins when it replaces them all,
+     * and before the generated ones, so the first of them is the focus keyword.
+     *
+     * @param string[] $keywords
+     * @return void
+     */
+    public function add_page_keywords(array $keywords): void {
+        // Escaped like the stored keywords, the meta tag puts them in an attribute.
+        $keywords = array_values(array_filter(array_map(fn($keyword) => trim(utils::format_string($keyword)), $keywords), 'strlen'));
+        if (empty($keywords)) {
+            return;
+        }
+        $storedkeys = $this->get_stored_keywords();
+        if (!empty($storedkeys) && (int)($this->record->overridekeys ?? self::OVERRIDE_CONCAT) === self::OVERRIDE_REPLACE) {
+            return;
+        }
+        $this->keywords = array_values(array_unique([...$storedkeys, ...$keywords, ...($this->keywords ?? [])]));
     }
 
     /**
@@ -998,17 +1259,30 @@ class seo implements cacheable_object_interface {
      * @return string
      */
     protected function get_description_meta(): string {
-        $description = $this->description;
+        $description = $this->get_description_text();
         $tag = '';
 
-        if (!empty($description)) {
-            $description = utils::format_text_for_meta($description, 'text', FORMAT_HTML);
-            // Recommended 150 - 160 char.
-            $description = utils::shorten_text($description, 160);
+        if ($description !== '') {
             $tag = "<meta name=\"description\" content=\"{$description}\">";
         }
 
         return $tag;
+    }
+
+    /**
+     * Get the final plain (already escaped) description text of the page.
+     * @return string
+     */
+    protected function get_description_text(): string {
+        $description = $this->description ?? '';
+
+        if (empty($description)) {
+            return '';
+        }
+
+        $description = utils::format_text_for_meta($description, 'text', FORMAT_HTML);
+        // Recommended 150 - 160 char.
+        return utils::shorten_text($description, 160);
     }
 
     /**

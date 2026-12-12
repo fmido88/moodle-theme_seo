@@ -73,17 +73,21 @@ $loginurl = new moodle_url(get_login_url(), ['ignore_seo_check' => true]);
 /**
  * Local function to get the content of a page.
  * @param string|moodle_url $url
+ * @param string $useragent the crawler user agent, without the (Moodle SEO) marker
+ * @param bool $debug an admin is debugging from the browser: keep their session untouched
  * @return array<array|string>
  */
-function theme_seo_fetch_url_content(string|moodle_url $url) {
-    global $CFG, $USER;
+function theme_seo_fetch_url_content(string|moodle_url $url, string $useragent, bool $debug = false) {
+    global $CFG;
     require_once("$CFG->dirroot/lib/filelib.php");
 
     $url = new moodle_url($url);
     $ishomepage = $url->compare(new moodle_url('/'), URL_MATCH_BASE);
 
-    // Login the crawler as guest.
-    if ((!isloggedin() || !isguestuser()) && !$ishomepage) {
+    // Login the crawler as guest. Never in debug mode: that session belongs to the admin
+    // and logging it in as guest would sign the admin out. Debug fetches anonymously instead.
+    $sendcookie = !$debug && !$ishomepage;
+    if ($sendcookie && !isguestuser()) {
         $user = get_complete_user_data('username', 'guest');
         complete_user_login($user);
     }
@@ -96,7 +100,7 @@ function theme_seo_fetch_url_content(string|moodle_url $url) {
     $curl = new curl(['ignoresecurity' => $url->is_local_url()]);
     $curl->setopt(['CURLOPT_USERAGENT' => "$useragent MoodleThemeSEO/1.0.0"]);
 
-    if (!$ishomepage) {
+    if ($sendcookie) {
         $headers = [
             "Cookie: $sessioncookie",
             'Connection: keep-alive',
@@ -128,7 +132,7 @@ try {
 
     ob_start();
 
-    [$output, $info] = theme_seo_fetch_url_content($url->out(false));
+    [$output, $info] = theme_seo_fetch_url_content($url->out(false), $useragent, $debug);
 
     echo $output;
 
@@ -168,9 +172,9 @@ try {
 
     error_reporting($errorreporting);
 } catch (Throwable $e) {
+    // No stack trace: this page answers anonymous crawler requests.
     echo json_encode([
         'status' => $e->getMessage(),
-        'trace'  => $e->getTrace(),
         'error'  => true,
     ]);
     die();
