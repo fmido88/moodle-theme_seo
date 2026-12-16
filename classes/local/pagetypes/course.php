@@ -97,6 +97,15 @@ class course extends base {
     }
 
     #[\Override()]
+    protected function dates(): array {
+        $course = $this->get_course();
+        if (!$course || $course->id == SITEID) {
+            return [0, 0];
+        }
+        return [(int)$course->timecreated, (int)$course->timemodified];
+    }
+
+    #[\Override()]
     protected function image(): ?string {
         $course = $this->get_course();
         if (!$course || $course->id == SITEID) {

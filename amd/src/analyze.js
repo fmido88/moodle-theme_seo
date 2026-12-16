@@ -59,7 +59,7 @@ const show = async(region, url, contextId, refresh) => {
     const {html: loading} = await Templates.renderForPromise('core/loading', {});
     region.innerHTML = loading;
 
-    const data = await Ajax.call([{methodname: 'theme_seo_analyze_page', args: {url, refresh}}])[0];
+    const data = await Ajax.call([{methodname: 'theme_seo_analyze_page', args: {url, refresh, contextid: contextId || 0}}])[0];
 
     const links = fixLinks(data.links);
     const internal = links.filter((link) => link.internal);

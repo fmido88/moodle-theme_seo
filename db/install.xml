@@ -20,6 +20,8 @@
         <FIELD NAME="overridetitle" TYPE="int" LENGTH="1" NOTNULL="false" DEFAULT="2" SEQUENCE="false" COMMENT="Override the page title 0: override if not exist 1: replace (not recommended) 2: concatenate"/>
         <FIELD NAME="insitemap" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false"/>
         <FIELD NAME="schema_markup" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="schema_data" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Entries of the structured data form as json: questions, steps, sources"/>
+        <FIELD NAME="author" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Author shown to search engines, replaces the default author"/>
         <FIELD NAME="robots" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Extra robots meta directives, comma separated"/>
         <FIELD NAME="usermodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>

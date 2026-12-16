@@ -13,7 +13,12 @@ Feature: Admins manage the SEO of a page from its footer
 
   @javascript
   Scenario: The admin opens the SEO manager on demand
-    Given I log in as "admin"
+    # The site home is used as home page, without it / redirects visitors to the login page and nothing can be analysed.
+    Given the following config values are set as admin:
+      | enablemyhome    | 1 |
+      | defaulthomepage | 0 |
+      | forcelogin      | 0 |
+    And I log in as "admin"
     And I am on site homepage
     And I should not see "SEO info"
     When I click on "[data-action='theme-seo-load-manager']" "css_element"
@@ -87,6 +92,20 @@ Feature: Admins manage the SEO of a page from its footer
     And "link[rel='canonical']" "css_element" should exist
     And "meta[property='og:title']" "css_element" should exist
 
+  @javascript
+  Scenario: The admin adds structured data with inputs and the JSON stays hidden
+    Given I log in as "admin"
+    And I visit "/theme/seo/manage.php?pageurl=/&contextid=1"
+    And I expand all fieldsets
+    And "[data-region='schema-editor'] [data-action='se-add-node']" "css_element" should be visible
+    And "[data-region='schema-json']" "css_element" should not be visible
+    When I set the field with xpath "//div[@data-region='schema-editor']//select[@aria-label='Type of entry to add']" to "Course"
+    And I click on "[data-region='schema-editor'] [data-action='se-add-node']" "css_element"
+    Then "[data-region='se-added'] [data-type='Course']" "css_element" should be visible
+    And "[data-region='se-added'] [data-region='se-missing']" "css_element" should be visible
+    And I should see "Required" in the "[data-region='se-added']" "css_element"
+    And I click on "[data-region='schema-editor'] [data-action='se-advanced']" "css_element"
+    And "[data-region='schema-json']" "css_element" should be visible
   Scenario: Other users get no SEO manager
     Given I log in as "student1"
     When I am on site homepage

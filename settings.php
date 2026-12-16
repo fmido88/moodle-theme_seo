@@ -117,6 +117,14 @@ if ($ADMIN->fulltree) {
         }
     });
 
+    $settings->add(new admin_setting_configtext(
+        'theme_seo/defaultauthor',
+        get_string('defaultauthor', 'theme_seo'),
+        get_string('defaultauthor_desc', 'theme_seo'),
+        '',
+        PARAM_TEXT
+    ));
+
     // Robots.txt and the sitemap.
     $settings->add(new admin_setting_heading(
         'theme_seo/robotsheading',

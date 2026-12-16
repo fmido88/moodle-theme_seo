@@ -1,0 +1,81 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_seo/manage_layout
+
+    The SEO manager of a page: the form on one side, the live preview of the search result and of the scores on the
+    other. The preview is filled by theme_seo/manager_live while the form is edited.
+
+    Example context (json):
+    {
+        "sitename": "Example academy",
+        "displayurl": "example.com › course › view.php",
+        "dir": "ltr",
+        "pageurl": "https://example.com/course/view.php?id=2",
+        "form": "<form></form>"
+    }
+}}
+<div class="row theme-seo-manage-layout">
+    <div class="col-xl-7 mb-4">
+        {{{form}}}
+    </div>
+    <div class="col-xl-5">
+        <div class="theme-seo-live sticky-xl-top" style="top: 4.5rem;" data-region="live-preview">
+            <div class="card mb-3">
+                <div class="card-header d-flex align-items-center justify-content-between">
+                    <h2 class="h6 mb-0">{{#str}} livepreview, theme_seo {{/str}}</h2>
+                    <span class="small text-body-secondary" data-region="live-status" role="status" aria-live="polite"></span>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex flex-wrap gap-3 align-items-center mb-3" data-region="live-scores"></div>
+                    <div class="alert alert-warning d-none" data-region="live-unreachable">{{#str}} liveunreachable, theme_seo {{/str}}</div>
+                    <div class="alert alert-warning d-none" data-region="live-noindex">{{#str}} livenoindex, theme_seo {{/str}}</div>
+
+                    <div class="btn-group btn-group-sm mb-2" role="group" aria-label="{{#str}} serppreview, theme_seo {{/str}}">
+                        <button type="button" class="btn btn-outline-secondary active" data-action="live-mode" data-mode="desktop" aria-pressed="true">
+                            {{#str}} desktop, theme_seo {{/str}}
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" data-action="live-mode" data-mode="mobile" aria-pressed="false">
+                            {{#str}} mobile, theme_seo {{/str}}
+                        </button>
+                    </div>
+                    <div class="theme-seo-serp__card border rounded p-3 bg-white" dir="{{dir}}" data-region="live-card"
+                        style="font-family: Arial, sans-serif; max-width: 652px;">
+                        <div class="small text-body-secondary text-truncate" dir="ltr" style="font-size: 12px;">
+                            <span class="fw-bold text-body">{{sitename}}</span><br>{{displayurl}}
+                        </div>
+                        <div data-region="live-title" class="text-primary" style="font-size: 20px; line-height: 26px; overflow-wrap: anywhere;"></div>
+                        <div data-region="live-description" class="text-body-secondary" style="font-size: 14px; line-height: 22px; overflow-wrap: anywhere;"></div>
+                    </div>
+                    <div class="small mt-1" data-region="live-measure" aria-live="polite"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header d-flex align-items-center justify-content-between">
+                    <h2 class="h6 mb-0">{{#str}} liveresults, theme_seo {{/str}}</h2>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-action="live-refresh">
+                        {{#str}} livereload, theme_seo {{/str}}
+                    </button>
+                </div>
+                <div class="card-body" data-region="live-groups">
+                    <p class="text-body-secondary mb-0">{{#str}} liveloading, theme_seo {{/str}}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

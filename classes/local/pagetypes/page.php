@@ -73,6 +73,17 @@ class page extends base {
     }
 
     #[\Override()]
+    protected function dates(): array {
+        global $DB;
+        $serve = $this->get_page();
+        if (!$serve->page_exists() || !$serve->is_visible()) {
+            return [0, 0];
+        }
+        $record = $DB->get_record('local_pg_pages', ['shortname' => $serve->get_page_shortname()], 'id, timecreated, timemodified');
+        return $record ? [(int)$record->timecreated, (int)$record->timemodified] : [0, 0];
+    }
+
+    #[\Override()]
     protected function keywords(): array {
         $serve = $this->get_page();
         if (!$serve->page_exists() || !$serve->is_visible()) {

@@ -81,6 +81,7 @@ class seo implements cacheable_object_interface {
      */
     protected const CACHED_PROPERTIES = [
         'record', 'recordloaded', 'indexable', 'keywords', 'description', 'schemamarkup', 'title', 'image', 'ogtype',
+        'author', 'published', 'modified',
     ];
 
     /**
@@ -117,6 +118,24 @@ class seo implements cacheable_object_interface {
      * @var string
      */
     protected string $ogtype = 'website';
+
+    /**
+     * Who wrote the page, for the meta tag of the page.
+     * @var string
+     */
+    protected string $author = '';
+
+    /**
+     * Publication time of the page, 0 when unknown.
+     * @var int
+     */
+    protected int $published = 0;
+
+    /**
+     * Last modification time of the page, 0 when unknown.
+     * @var int
+     */
+    protected int $modified = 0;
 
     /**
      * Is the page public or not.
@@ -315,7 +334,7 @@ class seo implements cacheable_object_interface {
      * @return bool
      */
     public static function can_use_cache(): bool {
-        if (AJAX_SCRIPT || CLI_SCRIPT || self::is_testing()) {
+        if (AJAX_SCRIPT || CLI_SCRIPT || self::is_testing() || self::is_raw_request()) {
             return false;
         }
         return !isloggedin() || isguestuser();
@@ -427,11 +446,21 @@ class seo implements cacheable_object_interface {
         global $DB;
 
         $this->recordloaded = true;
-        if (during_initial_install() || !$DB->get_manager()->table_exists('theme_seo')) {
+        if (during_initial_install() || !$DB->get_manager()->table_exists('theme_seo') || self::is_raw_request()) {
             return;
         }
-        $records = $DB->get_records('theme_seo', ['page_path' => $this->get_page_url_path()]);
+        $records =$DB->get_records('theme_seo', ['page_path' => $this->get_page_url_path()]);
         $this->record = utils::match_record($records, $this->get_url_params());
+    }
+
+    /**
+     * Whether the request asks for the meta data without the settings saved in the SEO manager. The live preview of
+     * the manager compares them with the page as it would be without them. Harmless for anyone: it only shows the
+     * generated meta data, and nothing of it is cached.
+     * @return bool
+     */
+    public static function is_raw_request(): bool {
+        return !empty($_SERVER['HTTP_X_THEME_SEO_RAW']);
     }
 
     /**
@@ -893,6 +922,38 @@ class seo implements cacheable_object_interface {
     }
 
     /**
+     * Set who wrote the page and when, for its meta tags.
+     *
+     * @param string $author
+     * @param int $published time, 0 when unknown
+     * @param int $modified time, 0 when unknown
+     * @return void
+     */
+    public function set_article_meta(string $author, int $published = 0, int $modified = 0): void {
+        $this->author = $author;
+        $this->published = $published;
+        $this->modified = $modified ?: $published;
+    }
+
+    /**
+     * The meta tags of the writer and the dates of the page.
+     * @return string
+     */
+    protected function get_article_tags(): string {
+        $output = '';
+        if ($this->author !== '') {
+            $output .= self::meta_tag('name', 'author', $this->author);
+        }
+        if ($this->published > 0) {
+            $output .= self::meta_tag('property', 'article:published_time', date('c', $this->published));
+        }
+        if ($this->modified > 0) {
+            $output .= self::meta_tag('property', 'article:modified_time', date('c', $this->modified));
+        }
+        return $output;
+    }
+
+    /**
      * Get the Open Graph and Twitter card tags.
      * @return string
      */
@@ -995,6 +1056,7 @@ class seo implements cacheable_object_interface {
             $output .= $this->get_description_meta();
             $output .= $this->get_canonical_tags();
             $output .= $this->get_social_tags();
+            $output .= $this->get_article_tags();
             $output .= $this->get_schema_markup_tag();
 
             $this->metaadded = true;
@@ -1247,6 +1309,7 @@ class seo implements cacheable_object_interface {
         $description = match(true) {
             $behaviour === self::OVERRIDE_NOTEXIST && !empty($original)   => $original,
             $behaviour === self::OVERRIDE_NOTEXIST && !empty($generated)  => $generated,
+            $behaviour === self::OVERRIDE_NOTEXIST && !empty($stored)     => $stored,
             $behaviour === self::OVERRIDE_REPLACE && !empty($stored)      => $stored,
             $behaviour === self::OVERRIDE_CONCAT                          => implode(' ', [$original, $generated, $stored]),
             default                                                       => $original ?: $generated,

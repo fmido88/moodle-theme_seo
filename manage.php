@@ -15,10 +15,10 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Form to manage the page seo.
+ * Form to manage the page seo, with a live preview of the search result and of the scores.
  *
  * @package    theme_seo
- * @copyright  2025 Mohammad Farouk <phun.for.physics@gmail.com>
+ * @copyright  2025 Mohammad Farouk
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -46,6 +46,7 @@ $url = new moodle_url('/theme/seo/manage.php', ['pageurl' => $pageurl->out(false
 
 $PAGE->set_url($url);
 $PAGE->set_context($context);
+$PAGE->add_body_class('theme-seo-manage');
 
 $title = get_string('seomanage', 'theme_seo');
 $PAGE->set_heading($title);
@@ -56,6 +57,8 @@ $pageparams = utils::normalise_params($pageurl->params());
 
 // The generated schema of the managed page, as a starting point for the admin.
 $schemamarkup = null;
+// It is generated without what was saved for the page, so the editor can tell what the form changes.
+$_SERVER['HTTP_X_THEME_SEO_RAW'] = '1';
 try {
     $targetpage = new moodle_page();
     $targetpage->set_context($context);
@@ -64,6 +67,7 @@ try {
 } catch (\Throwable $e) {
     debugging('Cannot generate the default schema markup: ' . $e->getMessage(), DEBUG_DEVELOPER);
 }
+unset($_SERVER['HTTP_X_THEME_SEO_RAW']);
 
 $form = new manager(null, [
     'pagepath'      => $pagepath,
@@ -74,15 +78,12 @@ $form = new manager(null, [
 
 // Only the record of exactly this url is edited, records of other parameters stay untouched.
 $records = $DB->get_records('theme_seo', ['page_path' => $pagepath]);
-if ($record = utils::match_record($records, $pageparams, true)) {
+$record = utils::match_record($records, $pageparams, true);
+if ($record) {
     $formdata = clone $record;
     $stored = seo::parse_robots($record->robots ?? '');
     foreach (seo::ROBOTS_OPTIONS as $key => $directive) {
         $formdata->{"robots_{$key}"} = \in_array($directive, $stored) ? 1 : 0;
-    }
-    if (empty($formdata->schema_markup)) {
-        // Keep the generated schema as the default.
-        unset($formdata->schema_markup);
     }
     $form->set_data($formdata);
 }
@@ -96,9 +97,13 @@ if ($form->is_cancelled()) {
     $data->contextid = $contextid;
     $data->usermodified = $USER->id;
     $data->timemodified = time();
-    if (isset($data->schema_markup) && trim($data->schema_markup) === '') {
+    // When the editor of the form was used, its JSON is only a view of the entries and is not stored.
+    if (isset($data->schema_markup) && (trim($data->schema_markup) === '' || optional_param('schema_synced', 0, PARAM_BOOL))) {
         $data->schema_markup = null;
     }
+    // The entries of the structured data editor are cleaned before they are stored.
+    $data->schema_data = manager::clean_schema_data($data->schema_data ?? null);
+    $data->author = isset($data->author) && trim($data->author) !== '' ? trim($data->author) : null;
     // The chosen robots directives are stored as a comma list in one column.
     $chosen = [];
     foreach (seo::ROBOTS_OPTIONS as $key => $directive) {
@@ -122,8 +127,29 @@ if ($form->is_cancelled()) {
     redirect($pageurl);
 }
 
+// The page the preview is about: its address as a search result shows it.
+$host = (string)parse_url($pageurl->out(false), PHP_URL_HOST);
+$crumbs = array_filter(explode('/', trim((string)parse_url($pageurl->out(false), PHP_URL_PATH), '/')));
+$previewcontext = [
+    'sitename'   => format_string($SITE->shortname, true, ['context' => context_system::instance()]),
+    'displayurl' => $host . ($crumbs ? ' › ' . implode(' › ', $crumbs) : ''),
+    'dir'        => right_to_left() ? 'rtl' : 'ltr',
+    'pageurl'    => $pageurl->out(false),
+];
+
+$PAGE->requires->js_call_amd('theme_seo/manager_live', 'init', [[
+    'url'    => $pageurl->out(false),
+    'sitename' => $previewcontext['sitename'],
+    'displayurl' => $previewcontext['displayurl'],
+]]);
+$PAGE->requires->js_call_amd('theme_seo/schema_editor', 'init', [[
+    'selector' => '[data-region="schema-editor"]',
+]]);
+
 echo $OUTPUT->header();
 
-$form->display();
+echo $OUTPUT->render_from_template('theme_seo/manage_layout', $previewcontext + [
+    'form' => $form->render(),
+]);
 
 echo $OUTPUT->footer();

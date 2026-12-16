@@ -231,7 +231,8 @@ final class head_tags_test extends \advanced_testcase {
         $head = $this->course_head($course);
         $this->assertMatchesRegularExpression('#<meta property="og:image" content="[^"]*/theme_seo/shareimage/[^"]*share\.png">#', $head);
         $this->assertStringContainsString('<meta name="twitter:image" content="', $head);
-        $this->assertStringNotContainsString('core_admin/logo', $head);
+        // The logo still belongs to the organisation node of the markup, but not to the share image.
+        $this->assertDoesNotMatchRegularExpression('#<meta (property="og:image"|name="twitter:image") content="[^"]*core_admin/logo#', $head);
 
         // The course image comes first.
         $fs->create_file_from_string([

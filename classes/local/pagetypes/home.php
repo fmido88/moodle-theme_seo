@@ -38,43 +38,13 @@ class home extends course {
         return null;
     }
 
-    /**
-     * The social profile urls of the site, one per line in the settings.
-     * @return string[]
-     */
-    protected function get_social_profiles(): array {
-        $lines = preg_split('/\R/', (string)get_config('theme_seo', 'socialprofiles'));
-        $urls = [];
-        foreach ($lines as $line) {
-            $url = clean_param(trim($line), PARAM_URL);
-            if ($url !== '') {
-                $urls[] = $url;
-            }
-        }
-        return array_values(array_unique($urls));
-    }
-
     #[\Override()]
     protected function extra_schema_nodes(): array {
-        global $CFG, $SITE;
+        global $CFG;
 
-        $name = self::plain(utils::format_string($SITE->fullname));
-        $home = (new \moodle_url('/'))->out(false);
-
-        $organization = [
-            '@type' => 'Organization',
-            '@id'   => $home . '#organization',
-            'name'  => $name,
-            'url'   => $home,
-        ];
-        $renderer = $this->seo->page->get_renderer('core');
-        $logo = method_exists($renderer, 'get_logo_url') ? $renderer->get_logo_url() : false;
-        if ($logo) {
-            $organization['logo'] = $logo->out(false);
-        }
-        if ($profiles = $this->get_social_profiles()) {
-            $organization['sameAs'] = $profiles;
-        }
+        $organization = $this->organization_node();
+        $name = $organization['name'];
+        $home = $organization['url'];
 
         $website = [
             '@type'           => 'WebSite',

@@ -59,6 +59,18 @@ class geo_citations extends check {
                 $hosts[$host] = true;
             }
         }
+        // The sources listed in the structured data of the page (the sources of the SEO manager form).
+        foreach ($page->schemas as $node) {
+            $citations = $node['citation'] ?? [];
+            foreach ((isset($citations['url']) || isset($citations['@type'])) ? [$citations] : (array)$citations as $citation) {
+                $url = \is_array($citation) ? (string)($citation['url'] ?? '') : (string)$citation;
+                $host = preg_replace('/^www\./', '', strtolower((string)parse_url($url, PHP_URL_HOST)));
+                $social = array_filter(self::SOCIAL, fn($site) => $host === $site || str_ends_with($host, '.' . $site));
+                if ($host !== '' && empty($social)) {
+                    $hosts[$host] = true;
+                }
+            }
+        }
         return \count($hosts);
     }
 

@@ -34,7 +34,7 @@
                 "scoreaverage": true,
                 "scorepoor": false,
                 "hasresults": true,
-                "problems": [{"text": "The page has no meta description.", "check": "description_length"}],
+                "problems": [{"text": "The page has no meta description.", "check": "description_length", "fixes": [{"label": "Fix in SEO settings", "url": "https://example.com/theme/seo/manage.php", "type": "manager"}]}],
                 "warnings": [],
                 "goods": [{"text": "The title has 45 characters.", "check": "title_length"}],
                 "infos": []
@@ -69,10 +69,16 @@
                 {{/hasresults}}
                 <ul class="list-unstyled seo-info-messages">
                     {{#problems}}
-                        <li class="alert alert-danger py-1 px-2 mb-1" data-check="{{check}}">{{text}}</li>
+                        <li class="alert alert-danger py-1 px-2 mb-1 d-flex flex-wrap align-items-center" data-check="{{check}}">
+                            <span class="me-auto">{{text}}</span>
+                            {{#fixes}}<a class="btn btn-sm btn-outline-secondary ms-2" href="{{url}}" data-action="seo-fix" data-type="{{type}}">{{label}}</a>{{/fixes}}
+                        </li>
                     {{/problems}}
                     {{#warnings}}
-                        <li class="alert alert-warning py-1 px-2 mb-1" data-check="{{check}}">{{text}}</li>
+                        <li class="alert alert-warning py-1 px-2 mb-1 d-flex flex-wrap align-items-center" data-check="{{check}}">
+                            <span class="me-auto">{{text}}</span>
+                            {{#fixes}}<a class="btn btn-sm btn-outline-secondary ms-2" href="{{url}}" data-action="seo-fix" data-type="{{type}}">{{label}}</a>{{/fixes}}
+                        </li>
                     {{/warnings}}
                     {{#goods}}
                         <li class="alert alert-success py-1 px-2 mb-1" data-check="{{check}}">{{text}}</li>

@@ -35,6 +35,12 @@ $definitions = [
         'simplekeys' => true,
         'ttl' => 3600,
     ],
+    // The page without the settings of the SEO manager, fetched once for the live preview of the manager.
+    'draftbase' => [
+        'mode' => cache_store::MODE_APPLICATION,
+        'simplekeys' => true,
+        'ttl' => 300,
+    ],
     'validlinks' => [
         'mode' => cache_store::MODE_SESSION,
     ],

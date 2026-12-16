@@ -41,6 +41,7 @@ class analyze_page extends external_api {
         return new external_function_parameters([
             'url'     => new external_value(PARAM_LOCALURL, 'The url of a page of the site'),
             'refresh' => new external_value(PARAM_BOOL, 'Analyse again even when a stored analysis exists', VALUE_DEFAULT, true),
+            'contextid' => new external_value(PARAM_INT, 'The context of the page, for the fix buttons', VALUE_DEFAULT, 0),
         ]);
     }
 
@@ -49,11 +50,14 @@ class analyze_page extends external_api {
      *
      * @param string $url
      * @param bool $refresh
+     * @param int $contextid
      * @return array
      */
-    public static function execute(string $url, bool $refresh = true): array {
-        ['url' => $url, 'refresh' => $refresh] = self::validate_parameters(self::execute_parameters(),
-            ['url' => $url, 'refresh' => $refresh]);
+    public static function execute(string $url, bool $refresh = true, int $contextid = 0): array {
+        ['url' => $url, 'refresh' => $refresh, 'contextid' => $contextid] = self::validate_parameters(
+            self::execute_parameters(),
+            ['url' => $url, 'refresh' => $refresh, 'contextid' => $contextid]
+        );
         $context = context_system::instance();
         self::validate_context($context);
         require_capability('moodle/site:config', $context);
@@ -61,7 +65,7 @@ class analyze_page extends external_api {
         $record = $refresh ? null : analyzer::get_stored($url);
         $record = $record ?? analyzer::analyse_url($url);
 
-        $export = analyzer::export($record);
+        $export = analyzer::export($record, $contextid ?: null);
         $export['psienabled'] = pagespeed::enabled() && pagespeed::is_public($record);
         $export['psi'] = self::export_psi($record->psi);
         return $export;
@@ -97,7 +101,38 @@ class analyze_page extends external_api {
             'iswarning' => new external_value(PARAM_BOOL, 'Status is warning'),
             'isproblem' => new external_value(PARAM_BOOL, 'Status is problem'),
             'isinfo'    => new external_value(PARAM_BOOL, 'Status is info'),
+            'hasfixes'  => new external_value(PARAM_BOOL, 'The result has fix buttons'),
+            'fixes'     => new external_multiple_structure(new external_single_structure([
+                'label' => new external_value(PARAM_TEXT, 'Text of the button'),
+                'url'   => new external_value(PARAM_RAW, 'Page that fixes the result'),
+                'type'  => new external_value(PARAM_ALPHA, 'manager, content or settings'),
+            ]), 'Buttons that open the page where the result can be fixed', VALUE_DEFAULT, []),
         ]);
+    }
+
+    /**
+     * The structure of the results split by group, with the score of each.
+     *
+     * @return external_multiple_structure
+     */
+    public static function groups_structure(): external_multiple_structure {
+        return new external_multiple_structure(new external_single_structure([
+            'key'          => new external_value(PARAM_ALPHA, 'seo, aeo or geo'),
+            'name'         => new external_value(PARAM_TEXT, 'Name of the group'),
+            'description'  => new external_value(PARAM_TEXT, 'What the group is about'),
+            'active'       => new external_value(PARAM_BOOL, 'The group shown first'),
+            'hasscore'     => new external_value(PARAM_BOOL, 'The group has a score'),
+            'score'        => new external_value(PARAM_INT, 'Score 0-100'),
+            'scorelevel'   => new external_value(PARAM_ALPHA, 'good, average or poor'),
+            'scoregood'    => new external_value(PARAM_BOOL, 'Score is good'),
+            'scoreaverage' => new external_value(PARAM_BOOL, 'Score is average'),
+            'scorepoor'    => new external_value(PARAM_BOOL, 'Score is poor'),
+            'hasresults'   => new external_value(PARAM_BOOL, 'The group has results'),
+            'problems'     => new external_multiple_structure(self::result_structure()),
+            'warnings'     => new external_multiple_structure(self::result_structure()),
+            'goods'        => new external_multiple_structure(self::result_structure()),
+            'infos'        => new external_multiple_structure(self::result_structure()),
+        ]));
     }
 
     /**
@@ -120,23 +155,7 @@ class analyze_page extends external_api {
             'dir'          => new external_value(PARAM_ALPHA, 'ltr or rtl'),
             'wordcount'    => new external_value(PARAM_INT, 'Words of the main content'),
             'results'      => new external_multiple_structure(self::result_structure()),
-            'groups'       => new external_multiple_structure(new external_single_structure([
-                'key'          => new external_value(PARAM_ALPHA, 'seo, aeo or geo'),
-                'name'         => new external_value(PARAM_TEXT, 'Name of the group'),
-                'description'  => new external_value(PARAM_TEXT, 'What the group is about'),
-                'active'       => new external_value(PARAM_BOOL, 'The group shown first'),
-                'hasscore'     => new external_value(PARAM_BOOL, 'The group has a score'),
-                'score'        => new external_value(PARAM_INT, 'Score 0-100'),
-                'scorelevel'   => new external_value(PARAM_ALPHA, 'good, average or poor'),
-                'scoregood'    => new external_value(PARAM_BOOL, 'Score is good'),
-                'scoreaverage' => new external_value(PARAM_BOOL, 'Score is average'),
-                'scorepoor'    => new external_value(PARAM_BOOL, 'Score is poor'),
-                'hasresults'   => new external_value(PARAM_BOOL, 'The group has results'),
-                'problems'     => new external_multiple_structure(self::result_structure()),
-                'warnings'     => new external_multiple_structure(self::result_structure()),
-                'goods'        => new external_multiple_structure(self::result_structure()),
-                'infos'        => new external_multiple_structure(self::result_structure()),
-            ])),
+            'groups'       => self::groups_structure(),
             'social'       => new external_multiple_structure(new external_single_structure([
                 'name'  => new external_value(PARAM_TEXT, 'Property, like og:title'),
                 'value' => new external_value(PARAM_TEXT, 'Value'),

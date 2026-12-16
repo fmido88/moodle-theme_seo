@@ -43,10 +43,11 @@ class fetcher {
      * Get a page of this site.
      *
      * @param string|moodle_url $url
+     * @param bool $raw ask for the meta data without the settings saved in the SEO manager
      * @return page
      * @throws \moodle_exception when the url is not a url of this site
      */
-    public static function fetch(string|moodle_url $url): page {
+    public static function fetch(string|moodle_url $url, bool $raw = false): page {
         global $CFG;
         require_once("$CFG->libdir/filelib.php");
 
@@ -66,6 +67,9 @@ class fetcher {
             'CURLOPT_TIMEOUT'        => 30,
             'CURLOPT_MAXFILESIZE'    => self::MAX_SIZE,
         ]);
+        if ($raw) {
+            $curl->setHeader(['X-Theme-SEO-Raw: 1']);
+        }
         $start = microtime(true);
         $html = (string)$curl->get($url);
         $info = $curl->get_info();

@@ -19,6 +19,7 @@ namespace theme_seo\analysis;
 use moodle_url;
 use stdClass;
 use theme_seo\generator;
+use theme_seo\local\fixes;
 
 /**
  * The SEO analyzer: runs the checks on a page as a search engine gets it, scores it
@@ -46,6 +47,49 @@ class analyzer {
         // Generative engine optimisation.
         'geo_ai_crawlers', 'geo_renderable', 'geo_authorship', 'geo_freshness', 'geo_entity', 'geo_citations',
         'geo_evidence', 'geo_chunks', 'geo_llms_txt',
+    ];
+
+    /**
+     * Where each check can be fixed: the field of the SEO manager form (or schema-editor), the content field of the
+     * edit page of the page, and whether the settings of the theme are the place.
+     */
+    public const FIXES = [
+        'indexable'             => ['manager' => 'id_indexable', 'content' => null, 'settings' => false],
+        'title_length'          => ['manager' => 'id_title', 'content' => 'title', 'settings' => false],
+        'keyword_in_title'      => ['manager' => 'id_title', 'content' => 'title', 'settings' => false],
+        'description_length'    => ['manager' => 'id_meta_description', 'content' => 'summary', 'settings' => false],
+        'keyword_in_description' => ['manager' => 'id_meta_description', 'content' => 'summary', 'settings' => false],
+        'focus_keyword'         => ['manager' => 'id_main_keyword', 'content' => null, 'settings' => false],
+        'secondary_keywords'    => ['manager' => 'id_sub_keywords', 'content' => null, 'settings' => false],
+        'social'                => ['manager' => 'id_title', 'content' => null, 'settings' => false],
+        'structured_data'       => ['manager' => 'schema-editor', 'content' => null, 'settings' => false],
+        'aeo_faq_schema'        => ['manager' => 'schema-editor', 'content' => null, 'settings' => false],
+        'geo_entity'            => ['manager' => 'schema-editor', 'content' => null, 'settings' => false],
+        'geo_citations'         => ['manager' => 'schema-editor', 'content' => 'content', 'settings' => false],
+        'geo_authorship'        => ['manager' => 'id_author', 'content' => null, 'settings' => false],
+        'aeo_snippet_controls'  => ['manager' => 'id_robots_nosnippet', 'content' => null, 'settings' => false],
+        'keyword_in_intro'      => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'keyword_density'       => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'keyword_in_headings'   => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'content_length'        => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'headings'              => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'heading_order'         => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'readability'           => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'images_alt'            => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'images_performance'    => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'links'                 => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'aeo_question_headings' => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'aeo_direct_answers'    => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'aeo_answer_first'      => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'aeo_definition'        => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'aeo_concise'           => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'aeo_lists_tables'      => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'geo_freshness'         => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'geo_evidence'          => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'geo_chunks'            => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'geo_ai_crawlers'       => ['manager' => null, 'content' => null, 'settings' => true],
+        'geo_llms_txt'          => ['manager' => null, 'content' => null, 'settings' => true],
+        'crawler_access'        => ['manager' => null, 'content' => null, 'settings' => true],
     ];
 
     /** Points of each status, the score is their weighted average. */
@@ -272,23 +316,11 @@ class analyzer {
      * Export a stored analysis for the templates and the web services.
      *
      * @param stdClass $record decoded record
+     * @param ?int $contextid context of the page, for the fix buttons (derived from the url when not given)
      * @return array
      */
-    public static function export(stdClass $record): array {
-        $results = [];
-        foreach ($record->results as $result) {
-            $results[] = [
-                'check'  => $result['check'],
-                'group'  => self::result_group($result),
-                'status' => $result['status'],
-                'text'   => self::get_result_text($result),
-                'weight' => (int)$result['weight'],
-                'isgood'    => $result['status'] === check::GOOD,
-                'iswarning' => $result['status'] === check::WARNING,
-                'isproblem' => $result['status'] === check::PROBLEM,
-                'isinfo'    => $result['status'] === check::INFO,
-            ];
-        }
+    public static function export(stdClass $record, ?int $contextid = null): array {
+        $results = self::export_results($record->results, $record->url, $contextid);
         $page = $record->pagedata;
         $scores = self::scores($record->results);
         $scores[check::SEO] = (int)$record->score;
@@ -315,6 +347,63 @@ class analyzer {
                 'text'     => (string)$link['text'],
                 'internal' => (bool)$link['internal'],
             ], $page['links'] ?? []),
+        ];
+    }
+
+    /**
+     * The results of the checks as the report and the services show them, with their text.
+     *
+     * @param array[] $results
+     * @param ?string $url address of the page, the problems and warnings get fix buttons when given
+     * @param ?int $contextid context of the page
+     * @param bool $manager whether the buttons may open the SEO manager (not when the manager is already open)
+     * @return array[]
+     */
+    public static function export_results(array $results, ?string $url = null, ?int $contextid = null,
+            bool $manager = true): array {
+        $export = [];
+        $targets = null;
+        foreach ($results as $result) {
+            $fixes = [];
+            if ($url !== null && \in_array($result['status'], [check::PROBLEM, check::WARNING]) && isset(self::FIXES[$result['check']])) {
+                $targets ??= fixes::for_url($url, $contextid);
+                $fixes = fixes::links($result['check'], $manager ? $targets : ['manager' => null] + $targets);
+            }
+            $export[] = [
+                'check'  => $result['check'],
+                'group'  => self::result_group($result),
+                'status' => $result['status'],
+                'text'   => self::get_result_text($result),
+                'weight' => (int)$result['weight'],
+                'isgood'    => $result['status'] === check::GOOD,
+                'iswarning' => $result['status'] === check::WARNING,
+                'isproblem' => $result['status'] === check::PROBLEM,
+                'isinfo'    => $result['status'] === check::INFO,
+                'fixes'     => $fixes,
+                'hasfixes'  => !empty($fixes),
+            ];
+        }
+        return $export;
+    }
+
+    /**
+     * The scores and the results of a page that is not stored, split by group.
+     *
+     * @param page $page
+     * @param ?string $url address of the page, for the fix buttons (none when not given)
+     * @param ?int $contextid context of the page
+     * @param bool $manager whether the fix buttons may open the SEO manager
+     * @return array{score: int, scorelevel: string, groups: array[], results: array[]}
+     */
+    public static function export_page(page $page, ?string $url = null, ?int $contextid = null, bool $manager = true): array {
+        $results = self::run_checks($page);
+        $scores = self::scores($results);
+        $exported = self::export_results($results, $url, $contextid, $manager);
+        return [
+            'score'      => (int)$scores[check::SEO],
+            'scorelevel' => self::score_level((int)$scores[check::SEO]),
+            'groups'     => self::export_groups($exported, $scores),
+            'results'    => $exported,
         ];
     }
 

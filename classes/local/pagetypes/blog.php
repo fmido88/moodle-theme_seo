@@ -83,6 +83,27 @@ class blog extends base {
     }
 
     #[\Override()]
+    protected function dates(): array {
+        $entry = $this->get_public_entry();
+        if (!$entry) {
+            return [0, 0];
+        }
+        return [(int)$entry->created, (int)($entry->lastmodified ?: $entry->created)];
+    }
+
+    #[\Override()]
+    protected function default_author(): string {
+        global $DB;
+        $entry = $this->get_public_entry();
+        if (!$entry) {
+            return '';
+        }
+        $fields = implode(', ', ['id', ...\core_user\fields::get_name_fields()]);
+        $author = $DB->get_record('user', ['id' => $entry->userid, 'deleted' => 0], $fields);
+        return $author ? self::plain(fullname($author)) : '';
+    }
+
+    #[\Override()]
     protected function og_type(): string {
         return $this->get_public_entry() ? 'article' : 'website';
     }

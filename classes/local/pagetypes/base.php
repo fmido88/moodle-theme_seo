@@ -17,7 +17,9 @@
 namespace theme_seo\local\pagetypes;
 
 use core\exception\coding_exception;
+use theme_seo\local\schema_entries;
 use theme_seo\seo;
+use theme_seo\utils;
 
 /**
  * Class base.
@@ -81,6 +83,10 @@ abstract class base {
             $this->seo->add_page_keywords($keywords);
         }
 
+        // Who wrote the page and when: search engines and AI assistants look for both.
+        [$published, $modified] = $this->dates();
+        $this->seo->set_article_meta($this->resolve_author(), $published, $modified);
+
         // A schema markup saved by the admin for this page replaces the generated one.
         $record = $this->seo->get_record();
         $stored = !empty($record->schema_markup) ? json_decode($record->schema_markup, true) : null;
@@ -92,9 +98,12 @@ abstract class base {
 
         $nodes = [];
         if ($schema = $this->schema_markup()) {
-            $nodes[] = $schema;
+            $nodes[] = $this->enrich_main_node($schema, $published, $modified);
         }
         foreach ($this->extra_schema_nodes() as $node) {
+            $nodes[] = $node;
+        }
+        foreach ($this->entry_nodes() as $node) {
             $nodes[] = $node;
         }
 
@@ -139,12 +148,148 @@ abstract class base {
     }
 
     /**
-     * Schema nodes that every page type gets: the breadcrumb.
+     * Schema nodes that every page type gets: the breadcrumb and the organisation that publishes the site.
      * @return array[]
      */
     protected function extra_schema_nodes(): array {
-        $breadcrumb = $this->breadcrumb_schema();
-        return $breadcrumb ? [$breadcrumb] : [];
+        $nodes = [];
+        if ($breadcrumb = $this->breadcrumb_schema()) {
+            $nodes[] = $breadcrumb;
+        }
+        $nodes[] = $this->organization_node();
+        return $nodes;
+    }
+
+    /**
+     * When the page was published and last modified, null when unknown.
+     * @return array{0: int, 1: int} times, 0 when unknown
+     */
+    protected function dates(): array {
+        return [0, 0];
+    }
+
+    /**
+     * The author the page type knows (the writer of a blog entry...), empty when it knows none.
+     * @return string
+     */
+    protected function default_author(): string {
+        return '';
+    }
+
+    /**
+     * Who wrote the page: the author set for the page, the one of the page type, the default author of the site
+     * (settings), then the site itself.
+     * @return string
+     */
+    protected function resolve_author(): string {
+        global $SITE;
+        $record = $this->seo->get_record();
+        $candidates = [
+            (string)($record->author ?? ''),
+            $this->default_author(),
+            (string)get_config('theme_seo', 'defaultauthor'),
+        ];
+        foreach ($candidates as $name) {
+            $name = trim($name);
+            if ($name !== '') {
+                return $name;
+            }
+        }
+        return self::plain(utils::format_string($SITE->fullname));
+    }
+
+    /**
+     * The entries of the structured data form of the page (questions, steps, events, sources), cleaned.
+     * @return array{nodes?: array[], sources?: array[]}
+     */
+    protected function get_entries(): array {
+        $record = $this->seo->get_record();
+        return schema_entries::clean($record->schema_data ?? null);
+    }
+
+    /**
+     * Add the author, the dates and the sources of the page to its main schema node.
+     *
+     * @param array $node
+     * @param int $published
+     * @param int $modified
+     * @return array
+     */
+    protected function enrich_main_node(array $node, int $published, int $modified): array {
+        global $SITE;
+        if (!isset($node['author'])) {
+            $author = $this->resolve_author();
+            $isorg = $author === self::plain(utils::format_string($SITE->fullname));
+            $node['author'] = ['@type' => $isorg ? 'Organization' : 'Person', 'name' => $author];
+        }
+        if ($published > 0 && !isset($node['datePublished'])) {
+            $node['datePublished'] = date('c', $published);
+        }
+        if ($modified > 0 && !isset($node['dateModified'])) {
+            $node['dateModified'] = date('c', $modified);
+        }
+        $citations = schema_entries::citations($this->get_entries());
+        if ($citations && !isset($node['citation'])) {
+            $node['citation'] = $citations;
+        }
+        // The properties the form replaces in the generated node.
+        foreach (schema_entries::overrides($this->get_entries()) as $property => $value) {
+            if ($value === null) {
+                unset($node[$property]);
+            } else {
+                $node[$property] = $value;
+            }
+        }
+        return $node;
+    }
+
+    /**
+     * The nodes the editor of the page added with the form (FAQ, how-to, event...).
+     * @return array[]
+     */
+    protected function entry_nodes(): array {
+        return schema_entries::nodes($this->get_entries());
+    }
+
+    /**
+     * The social profile urls of the site, one per line in the settings.
+     * @return string[]
+     */
+    protected function get_social_profiles(): array {
+        $lines = preg_split('/\R/', (string)get_config('theme_seo', 'socialprofiles'));
+        $urls = [];
+        foreach ($lines as $line) {
+            $url = clean_param(trim($line), PARAM_URL);
+            if ($url !== '') {
+                $urls[] = $url;
+            }
+        }
+        return array_values(array_unique($urls));
+    }
+
+    /**
+     * The organisation that publishes the site, with its logo and its official profiles (sameAs).
+     * @return array
+     */
+    protected function organization_node(): array {
+        global $SITE;
+
+        $home = (new \moodle_url('/'))->out(false);
+        $organization = [
+            '@type' => 'Organization',
+            '@id'   => $home . '#organization',
+            'name'  => self::plain(utils::format_string($SITE->fullname)),
+            'url'   => $home,
+        ];
+        $renderer = $this->seo->page->get_renderer('core');
+        $logo = method_exists($renderer, 'get_logo_url') ? $renderer->get_logo_url() : false;
+        if ($logo) {
+            $organization['logo'] = $logo->out(false);
+        }
+        if ($profiles = $this->get_social_profiles()) {
+            $organization['sameAs'] = $profiles;
+        }
+        return $organization;
     }
 
     /**
