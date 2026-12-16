@@ -74,11 +74,20 @@ This is not a style theme — your original theme templates and styles are prese
 - Includes the URL of the generated sitemap (updated weekly by cron).
 - Excludes the admin path.
 
+## Changelog
+
+### 3.2.0
+
+- Structured data editor with inputs for every schema.org type and property (required fields marked, dropdowns for standard choices, date pickers, nested nodes). The JSON stays available under "Advanced edit" and both stay in sync.
+- Live preview with scores, search result card and AEO/GEO groups while editing in the SEO manager.
+- "Fix" buttons next to analyzer issues that open the page editor or the SEO manager, only for users who can open them.
+- Author, publisher/sameAs and sources are stored in the plugin and added to the generated markup.
+- Fixed the "use only if no dynamic value generated" description override ignoring the stored text; title, description and keyword overrides are covered by tests.
+
 ## Roadmap
 
 1. Options to serve `robots.txt` and the sitemap using a router.
 2. Generate schema markup for categories, blogs, public profiles, and custom pages.
-3. Create schema markup with a user-friendly form interface, not just for advanced users.
-4. Full sitemap control with a user-readable report and easy editing and adding of entries.
-  5- Option to override the content of robots.txt and the url of sitemap.
+3. Full sitemap control with a user-readable report and easy editing and adding of entries.
+  4- Option to override the content of robots.txt and the url of sitemap.
   And any other future possible will be suggested in comments.
