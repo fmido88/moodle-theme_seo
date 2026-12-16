@@ -52,11 +52,6 @@
     <dt>{{#str}} pagetitle, theme_seo {{/str}}</dt><dd>{{title}}</dd>
     <dt>{{#str}} metadescription, theme_seo {{/str}}</dt><dd>{{description}}</dd>
 </dl>
-<ul class="list-unstyled">
-    {{#problems}}<li class="alert alert-danger py-1 px-2 mb-1">{{text}}</li>{{/problems}}
-    {{#warnings}}<li class="alert alert-warning py-1 px-2 mb-1">{{text}}</li>{{/warnings}}
-    {{#goods}}<li class="alert alert-success py-1 px-2 mb-1">{{text}}</li>{{/goods}}
-    {{#infos}}<li class="alert alert-info py-1 px-2 mb-1">{{text}}</li>{{/infos}}
-</ul>
+{{> theme_seo/analysis_groups }}
 {{#psi.0}}<h3 class="h5">{{#str}} pagespeed, theme_seo {{/str}}</h3>{{/psi.0}}
 {{#psi}}{{> theme_seo/psi_result }}{{/psi}}

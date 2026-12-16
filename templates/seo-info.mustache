@@ -61,20 +61,7 @@
     <div data-region="social-preview"></div>
 
     <h6 class="mt-3">{{#str}} analysisresults, theme_seo {{/str}}</h6>
-    <ul class="list-unstyled seo-info-messages">
-        {{#problems}}
-            <li class="alert alert-danger py-1 px-2 mb-1" data-check="{{check}}">{{text}}</li>
-        {{/problems}}
-        {{#warnings}}
-            <li class="alert alert-warning py-1 px-2 mb-1" data-check="{{check}}">{{text}}</li>
-        {{/warnings}}
-        {{#goods}}
-            <li class="alert alert-success py-1 px-2 mb-1" data-check="{{check}}">{{text}}</li>
-        {{/goods}}
-        {{#infos}}
-            <li class="alert alert-info py-1 px-2 mb-1" data-check="{{check}}">{{text}}</li>
-        {{/infos}}
-    </ul>
+    {{> theme_seo/analysis_groups }}
 
     {{#psienabled}}
         <h6 class="mt-3">{{#str}} pagespeed, theme_seo {{/str}}</h6>

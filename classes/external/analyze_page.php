@@ -82,6 +82,25 @@ class analyze_page extends external_api {
     }
 
     /**
+     * The structure of the result of a check.
+     *
+     * @return external_single_structure
+     */
+    public static function result_structure(): external_single_structure {
+        return new external_single_structure([
+            'check'     => new external_value(PARAM_ALPHANUMEXT, 'Check name'),
+            'group'     => new external_value(PARAM_ALPHA, 'seo, aeo or geo'),
+            'status'    => new external_value(PARAM_ALPHA, 'good, warning, problem or info'),
+            'text'      => new external_value(PARAM_TEXT, 'Explanation'),
+            'weight'    => new external_value(PARAM_INT, 'Weight in the score'),
+            'isgood'    => new external_value(PARAM_BOOL, 'Status is good'),
+            'iswarning' => new external_value(PARAM_BOOL, 'Status is warning'),
+            'isproblem' => new external_value(PARAM_BOOL, 'Status is problem'),
+            'isinfo'    => new external_value(PARAM_BOOL, 'Status is info'),
+        ]);
+    }
+
+    /**
      * Description of the result.
      * @return external_single_structure
      */
@@ -100,15 +119,23 @@ class analyze_page extends external_api {
             'lang'         => new external_value(PARAM_TEXT, 'Language of the page'),
             'dir'          => new external_value(PARAM_ALPHA, 'ltr or rtl'),
             'wordcount'    => new external_value(PARAM_INT, 'Words of the main content'),
-            'results'      => new external_multiple_structure(new external_single_structure([
-                'check'     => new external_value(PARAM_ALPHANUMEXT, 'Check name'),
-                'status'    => new external_value(PARAM_ALPHA, 'good, warning, problem or info'),
-                'text'      => new external_value(PARAM_TEXT, 'Explanation'),
-                'weight'    => new external_value(PARAM_INT, 'Weight in the score'),
-                'isgood'    => new external_value(PARAM_BOOL, 'Status is good'),
-                'iswarning' => new external_value(PARAM_BOOL, 'Status is warning'),
-                'isproblem' => new external_value(PARAM_BOOL, 'Status is problem'),
-                'isinfo'    => new external_value(PARAM_BOOL, 'Status is info'),
+            'results'      => new external_multiple_structure(self::result_structure()),
+            'groups'       => new external_multiple_structure(new external_single_structure([
+                'key'          => new external_value(PARAM_ALPHA, 'seo, aeo or geo'),
+                'name'         => new external_value(PARAM_TEXT, 'Name of the group'),
+                'description'  => new external_value(PARAM_TEXT, 'What the group is about'),
+                'active'       => new external_value(PARAM_BOOL, 'The group shown first'),
+                'hasscore'     => new external_value(PARAM_BOOL, 'The group has a score'),
+                'score'        => new external_value(PARAM_INT, 'Score 0-100'),
+                'scorelevel'   => new external_value(PARAM_ALPHA, 'good, average or poor'),
+                'scoregood'    => new external_value(PARAM_BOOL, 'Score is good'),
+                'scoreaverage' => new external_value(PARAM_BOOL, 'Score is average'),
+                'scorepoor'    => new external_value(PARAM_BOOL, 'Score is poor'),
+                'hasresults'   => new external_value(PARAM_BOOL, 'The group has results'),
+                'problems'     => new external_multiple_structure(self::result_structure()),
+                'warnings'     => new external_multiple_structure(self::result_structure()),
+                'goods'        => new external_multiple_structure(self::result_structure()),
+                'infos'        => new external_multiple_structure(self::result_structure()),
             ])),
             'social'       => new external_multiple_structure(new external_single_structure([
                 'name'  => new external_value(PARAM_TEXT, 'Property, like og:title'),

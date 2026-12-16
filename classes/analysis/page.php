@@ -19,6 +19,7 @@ namespace theme_seo\analysis;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
+use core_text;
 
 /**
  * A page as a search engine gets it: its head (title, meta tags, canonical, structured data)
@@ -55,6 +56,9 @@ class page {
 
     /** @var string[] the keywords meta, the first is the focus keyword */
     public array $keywords = [];
+
+    /** @var string classes of the body element: Moodle tells the layout of the page (login, error...) there */
+    public string $bodyclass = '';
 
     /** @var string content of the robots meta */
     public string $robots = '';
@@ -97,6 +101,45 @@ class page {
 
     /** @var float seconds to get the page */
     public float $time = 0;
+
+    /** @var array the structured data nodes of the page (json-ld, @graph flattened), each with its @type */
+    public array $schemas = [];
+
+    /** @var bool whether the page has a viewport meta tag */
+    public bool $viewport = false;
+
+    /** @var string the author found in the meta tags, the structured data or the page */
+    public string $author = '';
+
+    /** @var ?int the time the content was first published, as the page says */
+    public ?int $published = null;
+
+    /** @var ?int the time the content was last modified, as the page says */
+    public ?int $modified = null;
+
+    /** @var int number of lists with at least 3 items in the content */
+    public int $lists = 0;
+
+    /** @var int number of tables in the content */
+    public int $tables = 0;
+
+    /** @var int number of quotations in the content */
+    public int $quotes = 0;
+
+    /** @var int elements marked data-nosnippet */
+    public int $datanosnippet = 0;
+
+    /** @var int number of scripts of the page */
+    public int $scripts = 0;
+
+    /** @var bool whether the page is an empty shell that scripts fill */
+    public bool $jsshell = false;
+
+    /** @var array the sections of the content: [level, heading, words, lead (words of its first paragraph), leadtext] */
+    public array $sections = [];
+
+    /** @var string the site wide data (robots.txt, llms.txt) when it was read, see site */
+    public ?site $site = null;
 
     /**
      * Parse the html of a page.
@@ -143,6 +186,10 @@ class page {
         }
 
         $this->title = self::clean($xpath->evaluate('string(//head/title)'));
+        $body = $xpath->query('//body')->item(0);
+        if ($body instanceof DOMElement) {
+            $this->bodyclass = ' ' . trim($body->getAttribute('class')) . ' ';
+        }
 
         foreach ($xpath->query('//meta[@name or @property]') as $meta) {
             /** @var DOMElement $meta */
@@ -157,7 +204,18 @@ class page {
                 $inhead = $xpath->query('ancestor::head', $meta)->length > 0;
                 $property = $inhead ? 'robots' : 'bodyrobots';
                 $this->$property = ltrim($this->$property . ', ' . strtolower($content), ', ');
-            } else if (str_starts_with($name, 'og:') || str_starts_with($name, 'twitter:')) {
+            } else if ($name === 'viewport') {
+                $this->viewport = true;
+            } else if ($name === 'author' && $this->author === '') {
+                $this->author = $content;
+            } else if ($name === 'article:author' && $this->author === '' && !preg_match('~^https?://~i', $content)) {
+                $this->author = $content;
+            } else if (\in_array($name, ['article:published_time', 'datepublished', 'date', 'dc.date.issued', 'dcterms.created'])) {
+                $this->published = $this->published ?? self::parse_time($content);
+            } else if (\in_array($name, ['article:modified_time', 'og:updated_time', 'last-modified', 'datemodified', 'dcterms.modified'])) {
+                $this->modified = $this->modified ?? self::parse_time($content);
+            }
+            if (str_starts_with($name, 'og:') || str_starts_with($name, 'twitter:')) {
                 $this->social[$name] = $this->social[$name] ?? $content;
             }
         }
@@ -177,6 +235,62 @@ class page {
             $this->collect_schema_types($data);
         }
         $this->schematypes = array_values(array_unique($this->schematypes));
+        $this->read_schema_facts();
+    }
+
+    /**
+     * Author and dates from the structured data, when the meta tags have none.
+     */
+    protected function read_schema_facts(): void {
+        foreach ($this->schemas as $node) {
+            if ($this->author === '' && isset($node['author'])) {
+                $author = $node['author'];
+                $author = isset($author[0]) ? $author[0] : $author;
+                $name = \is_array($author) ? ($author['name'] ?? '') : $author;
+                $this->author = \is_string($name) ? self::clean($name) : '';
+            }
+            if ($this->published === null && isset($node['datePublished']) && \is_string($node['datePublished'])) {
+                $this->published = self::parse_time($node['datePublished']);
+            }
+            if ($this->modified === null && isset($node['dateModified']) && \is_string($node['dateModified'])) {
+                $this->modified = self::parse_time($node['dateModified']);
+            }
+        }
+    }
+
+    /**
+     * The nodes of the structured data of some types.
+     *
+     * @param string|string[] $types
+     * @return array[]
+     */
+    public function get_schemas(string|array $types): array {
+        $types = array_map('strtolower', (array)$types);
+        $found = [];
+        foreach ($this->schemas as $node) {
+            foreach ((array)$node['@type'] as $type) {
+                if (\is_string($type) && \in_array(strtolower($type), $types)) {
+                    $found[] = $node;
+                    break;
+                }
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * A date of the page as a time stamp.
+     *
+     * @param string $value
+     * @return ?int
+     */
+    protected static function parse_time(string $value): ?int {
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+        $time = strtotime($value);
+        return $time === false || $time <= 0 ? null : $time;
     }
 
     /**
@@ -187,6 +301,7 @@ class page {
      */
     protected function collect_schema_types(array $data): void {
         if (isset($data['@type'])) {
+            $this->schemas[] = $data;
             foreach ((array)$data['@type'] as $type) {
                 if (\is_string($type)) {
                     $this->schematypes[] = $type;
@@ -225,6 +340,11 @@ class page {
             return;
         }
 
+        $this->scripts = $xpath->query('//script')->length;
+        $this->jsshell = $this->detect_js_shell($xpath);
+        $this->datanosnippet = $xpath->query('//*[@data-nosnippet]')->length;
+        $this->read_byline($xpath);
+
         // Scripts, styles and hidden helpers are not content.
         foreach (iterator_to_array($xpath->query('.//script|.//style|.//noscript|.//template|.//*[contains(concat(" ", @class, " "), " sr-only ")]'
                 . '|.//*[contains(concat(" ", @class, " "), " visually-hidden ")]', $main)) as $node) {
@@ -243,6 +363,8 @@ class page {
             $this->images[] = [
                 'src' => $this->absolute($img->getAttribute('src')),
                 'alt' => $img->hasAttribute('alt') ? self::clean($img->getAttribute('alt')) : null,
+                'sized' => $img->getAttribute('width') !== '' && $img->getAttribute('height') !== '',
+                'lazy' => strtolower($img->getAttribute('loading')) === 'lazy',
             ];
         }
 
@@ -273,6 +395,149 @@ class page {
         $text = '';
         $this->collect_text($main, $text);
         $this->text = self::clean($text);
+
+        $this->read_structure($xpath, $main);
+    }
+
+    /**
+     * Whether the html is a shell that scripts fill: an empty application root, or a notice to enable scripts.
+     *
+     * @param DOMXPath $xpath
+     * @return bool
+     */
+    protected function detect_js_shell(DOMXPath $xpath): bool {
+        foreach ($xpath->query('//*[@id="root" or @id="app" or @id="__next" or @id="__nuxt"]') as $root) {
+            if (self::clean($root->textContent) === '') {
+                return true;
+            }
+        }
+        foreach ($xpath->query('//noscript') as $noscript) {
+            if (preg_match('/javascript|جافاسكربت|جافا سكربت/iu', $noscript->textContent)
+                    && $xpath->query('//body//p')->length < 3) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The author and the dates written in the page itself, when the head has none.
+     *
+     * @param DOMXPath $xpath
+     * @return void
+     */
+    protected function read_byline(DOMXPath $xpath): void {
+        if ($this->author === '') {
+            $query = '//*[@rel="author"]|//*[@itemprop="author"]'
+                . '|//*[contains(concat(" ", normalize-space(@class), " "), " byline ")]'
+                . '|//*[contains(concat(" ", normalize-space(@class), " "), " author ")]'
+                . '|//*[contains(concat(" ", normalize-space(@class), " "), " author-name ")]';
+            foreach ($xpath->query($query) as $node) {
+                $name = self::clean($node->textContent);
+                $name = trim(preg_replace('/^(by|written by|author:?|بقلم|الكاتب:?)\s+/iu', '', $name));
+                if ($name !== '' && core_text::strlen($name) <= 80) {
+                    $this->author = $name;
+                    break;
+                }
+            }
+        }
+        foreach (['published' => 'datePublished', 'modified' => 'dateModified'] as $property => $itemprop) {
+            if ($this->$property !== null) {
+                continue;
+            }
+            foreach ($xpath->query('//*[@itemprop="' . $itemprop . '"]') as $node) {
+                $value = $node->getAttribute('content') ?: $node->getAttribute('datetime') ?: $node->textContent;
+                $this->$property = self::parse_time($value);
+                if ($this->$property !== null) {
+                    break;
+                }
+            }
+        }
+        if ($this->published === null) {
+            foreach ($xpath->query('//time[@datetime]') as $time) {
+                $this->published = self::parse_time($time->getAttribute('datetime'));
+                if ($this->published !== null) {
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
+     * Sections (what is under each heading), lists, tables and quotations of the main content.
+     *
+     * @param DOMXPath $xpath
+     * @param \DOMNode $main
+     * @return void
+     */
+    protected function read_structure(DOMXPath $xpath, \DOMNode $main): void {
+        $state = [
+            'sections' => [],
+            'current' => ['level' => 0, 'heading' => '', 'text' => '', 'lead' => null],
+        ];
+        $this->walk_sections($main, $state);
+        $state['sections'][] = $state['current'];
+        foreach ($state['sections'] as $section) {
+            $words = text::count_words($section['text']);
+            if ($section['heading'] === '' && $words === 0) {
+                continue;
+            }
+            $this->sections[] = [
+                'level'    => $section['level'],
+                'heading'  => $section['heading'],
+                'words'    => $words,
+                'lead'     => $section['lead'] === null ? 0 : text::count_words($section['lead']),
+                'leadtext' => $section['lead'] ?? '',
+            ];
+        }
+
+        foreach ($xpath->query('.//ul|.//ol', $main) as $list) {
+            if ($xpath->query('ancestor::nav', $list)->length > 0
+                    || preg_match('/\b(nav|breadcrumb|pagination|tabs?)\b/i', $list->getAttribute('class'))) {
+                continue;
+            }
+            if ($xpath->query('./li', $list)->length >= 3) {
+                $this->lists++;
+            }
+        }
+        $this->tables = $xpath->query('.//table', $main)->length;
+        $this->quotes = $xpath->query('.//blockquote|.//q', $main)->length;
+    }
+
+    /**
+     * Walk the content in document order and gather the text under each heading.
+     *
+     * @param \DOMNode $node
+     * @param array $state
+     * @return void
+     */
+    protected function walk_sections(\DOMNode $node, array &$state): void {
+        foreach ($node->childNodes as $child) {
+            if ($child->nodeType === XML_TEXT_NODE) {
+                $state['current']['text'] .= ' ' . $child->textContent;
+                continue;
+            }
+            if ($child->nodeType !== XML_ELEMENT_NODE) {
+                continue;
+            }
+            if (preg_match('/^h([1-6])$/', $child->nodeName, $matches)) {
+                $state['sections'][] = $state['current'];
+                $state['current'] = [
+                    'level' => (int)$matches[1], 'heading' => self::clean($child->textContent), 'text' => '', 'lead' => null,
+                ];
+                continue;
+            }
+            if ($child->nodeName === 'p' && $state['current']['lead'] === null) {
+                $lead = self::clean($child->textContent);
+                if ($lead !== '') {
+                    $state['current']['lead'] = $lead;
+                }
+            }
+            $this->walk_sections($child, $state);
+            if (preg_match('/^(p|div|li|td|th|tr|section|article|ul|ol|table|blockquote)$/', $child->nodeName)) {
+                $state['current']['text'] .= "\n";
+            }
+        }
     }
 
     /**

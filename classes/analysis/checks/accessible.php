@@ -51,6 +51,17 @@ class accessible extends check {
         if (parse_url($page->finalurl, PHP_URL_PATH) === $loginpath && parse_url($page->url, PHP_URL_PATH) !== $loginpath) {
             return [self::PROBLEM, 'accessible_login'];
         }
+        // A login form shown at the address (a custom login url, or a page that does not redirect) is the same.
+        // The pages of the login folder (login, sign up, forgotten password) are made to be public.
+        $requested = (string)parse_url($page->url, PHP_URL_PATH);
+        if (!str_contains($requested, '/login/') && str_contains($page->bodyclass, ' pagelayout-login ')) {
+            return [self::PROBLEM, 'accessible_login'];
+        }
+        // A guest can not enter a course: the enrolment page is shown in place of the course.
+        if (str_ends_with((string)parse_url($page->finalurl, PHP_URL_PATH), '/enrol/index.php')
+                && !str_contains((string)parse_url($page->url, PHP_URL_PATH), '/enrol/')) {
+            return [self::PROBLEM, 'accessible_enrol'];
+        }
         if (self::strip($page->finalurl) !== self::strip($page->url)) {
             return [self::WARNING, 'accessible_redirect', $page->finalurl];
         }

@@ -31,6 +31,12 @@ class links extends check {
      * Weight of the check.
      * @return int
      */
+    /** Link texts that say nothing about the target (normalised). */
+    public const GENERIC = [
+        'click here', 'here', 'read more', 'more', 'learn more', 'link', 'this', 'this link', 'details', 'continue',
+        'اضغط هنا', 'انقر هنا', 'هنا', 'المزيد', 'اقرا المزيد', 'اعرف المزيد', 'رابط', 'تفاصيل', 'التفاصيل',
+    ];
+
     public function get_weight(): int {
         return 3;
     }
@@ -48,9 +54,13 @@ class links extends check {
         $internal = 0;
         $external = 0;
         $empty = 0;
+        $generic = 0;
         foreach ($page->links as $link) {
             if (trim((string)($link['text'] ?? '')) === '') {
                 $empty++;
+            }
+            if (\in_array(\theme_seo\analysis\text::normalise($link['text'] ?? ''), self::GENERIC, true)) {
+                $generic++;
             }
             if (!empty($link['internal'])) {
                 $internal++;
@@ -61,6 +71,9 @@ class links extends check {
 
         if ($empty > 0) {
             return [self::WARNING, 'links_emptytext', $empty];
+        }
+        if ($generic > 0) {
+            return [self::WARNING, 'links_generic', $generic];
         }
         if ($internal === 0) {
             return [self::WARNING, 'links_nointernal'];

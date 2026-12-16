@@ -55,6 +55,17 @@ if ($ADMIN->fulltree) {
 
     $settings->add($select);
 
+    // How search engines are treated by the site settings.
+    $crawlernote = get_string('crawleraccess_note', 'theme_seo');
+    if (!empty($CFG->autologinguests)) {
+        $crawlernote .= ' ' . $OUTPUT->notification(get_string('crawleraccess_warning', 'theme_seo'), 'warning');
+    }
+    $settings->add(new admin_setting_heading(
+        'theme_seo/crawleraccessheading',
+        get_string('crawleraccessheading', 'theme_seo'),
+        $crawlernote
+    ));
+
     $settings->add(new admin_setting_configtextarea(
         'theme_seo/custompages',
         get_string('custompagessitemap', 'theme_seo'),

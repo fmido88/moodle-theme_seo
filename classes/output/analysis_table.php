@@ -40,11 +40,13 @@ class analysis_table extends \table_sql {
     public function __construct(moodle_url $baseurl) {
         parent::__construct('theme_seo_analysis');
         $this->define_baseurl($baseurl);
-        $columns = ['url', 'score', 'keyword', 'problems', 'warnings', 'psiscore', 'timeanalysed', 'actions'];
+        $columns = ['url', 'score', 'aeoscore', 'geoscore', 'keyword', 'problems', 'warnings', 'psiscore', 'timeanalysed', 'actions'];
         $this->define_columns($columns);
         $this->define_headers([
             get_string('pageurl', 'theme_seo'),
             get_string('seoscore', 'theme_seo'),
+            get_string('aeoscore', 'theme_seo'),
+            get_string('geoscore', 'theme_seo'),
             get_string('metakeyword', 'theme_seo'),
             get_string('problems', 'theme_seo'),
             get_string('warnings', 'theme_seo'),
@@ -55,7 +57,7 @@ class analysis_table extends \table_sql {
         $this->no_sorting('actions');
         $this->sortable(true, 'score', SORT_ASC);
         $this->set_attribute('class', 'generaltable theme-seo-analysis-table');
-        $this->set_sql('id, url, score, keyword, problems, warnings, psiscore, timeanalysed', '{theme_seo_analysis}', '1 = 1');
+        $this->set_sql('id, url, score, aeoscore, geoscore, keyword, problems, warnings, psiscore, timeanalysed', '{theme_seo_analysis}', '1 = 1');
     }
 
     /**
@@ -74,8 +76,41 @@ class analysis_table extends \table_sql {
      * @return string
      */
     public function col_score($row): string {
+        return $this->score_badge($row->score);
+    }
+
+    /**
+     * The AEO score of a row.
+     *
+     * @param stdClass $row
+     * @return string
+     */
+    public function col_aeoscore($row): string {
+        return $this->score_badge($row->aeoscore);
+    }
+
+    /**
+     * The GEO score of a row.
+     *
+     * @param stdClass $row
+     * @return string
+     */
+    public function col_geoscore($row): string {
+        return $this->score_badge($row->geoscore);
+    }
+
+    /**
+     * A score as a coloured badge, a dash when the page was analysed before the score existed.
+     *
+     * @param ?int $score
+     * @return string
+     */
+    protected function score_badge(?int $score): string {
+        if ($score === null) {
+            return '-';
+        }
         $classes = ['good' => 'bg-success', 'average' => 'bg-warning text-dark', 'poor' => 'bg-danger'];
-        return html_writer::span((int)$row->score, 'badge ' . $classes[analyzer::score_level((int)$row->score)]);
+        return html_writer::span((int)$score, 'badge ' . $classes[analyzer::score_level((int)$score)]);
     }
 
     /**

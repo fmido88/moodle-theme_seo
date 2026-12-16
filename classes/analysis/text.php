@@ -215,4 +215,186 @@ class text {
         }
         return null;
     }
+
+    /** The first words of a question, normalised (see normalise()). */
+    protected const QUESTION_WORDS = [
+        'what', 'why', 'how', 'when', 'where', 'who', 'whom', 'whose', 'which', 'can', 'could', 'does', 'do', 'did',
+        'is', 'are', 'should', 'would',
+        'ما', 'ماذا', 'لماذا', 'كيف', 'متي', 'اين', 'هل', 'كم', 'اي', 'ايها', 'ايهما', 'لم', 'ايش', 'شو',
+    ];
+
+    /** Verbs that make a statement a definition: "X is", "X means". */
+    protected const DEFINITION_WORDS = [
+        'is', 'are', 'means', 'refers', 'defined', 'called', 'known', 'describes',
+        'هو', 'هي', 'هم', 'يعني', 'تعني', 'يعرف', 'تعرف', 'عباره', 'يقصد', 'يطلق', 'تطلق', 'يسمي', 'تسمي',
+    ];
+
+    /** Width of the characters of the latin alphabet in a sans serif font, in thousandths of the font size. */
+    protected const WIDTHS = [
+        ' ' => 278, '!' => 278, '"' => 355, '#' => 556, '$' => 556, '%' => 889, '&' => 667, "'" => 191, '(' => 333,
+        ')' => 333, '*' => 389, '+' => 584, ',' => 278, '-' => 333, '.' => 278, '/' => 278, ':' => 278, ';' => 278,
+        '|' => 260, '?' => 556, '@' => 1015, '_' => 556, 'i' => 222, 'j' => 222, 'l' => 222, 'f' => 278, 't' => 278,
+        'r' => 333, 'I' => 278, 'J' => 500, 'm' => 833, 'w' => 722, 'M' => 833, 'W' => 944, 'a' => 556, 'b' => 556,
+        'c' => 500, 'd' => 556, 'e' => 556, 'g' => 556, 'h' => 556, 'k' => 500, 'n' => 556, 'o' => 556, 'p' => 556,
+        'q' => 556, 's' => 500, 'u' => 556, 'v' => 500, 'x' => 500, 'y' => 500, 'z' => 500,
+    ];
+
+    /**
+     * Whether a heading is a question: it ends with a question mark or begins with a question word.
+     *
+     * @param string $heading
+     * @return bool
+     */
+    public static function is_question(string $heading): bool {
+        $heading = trim($heading);
+        if ($heading === '') {
+            return false;
+        }
+        if (preg_match('/[?؟]\s*$/u', $heading)) {
+            return true;
+        }
+        $words = self::words($heading);
+        if (empty($words) || \count($words) < 2) {
+            return false;
+        }
+        return \in_array($words[0], self::QUESTION_WORDS, true);
+    }
+
+    /**
+     * Whether a phrase is defined in the text: the phrase followed closely by "is", "means", "هو"...
+     *
+     * @param string $text
+     * @param string $phrase
+     * @return bool
+     */
+    public static function is_defined(string $text, string $phrase): bool {
+        // A definition is inside one sentence: "Plants need X. The sun is bright." defines nothing.
+        $sentences = preg_split('/[.!?\x{061F}\x{06D4}\n]+/u', $text, -1, PREG_SPLIT_NO_EMPTY);
+        if (\count($sentences) > 1) {
+            foreach ($sentences as $sentence) {
+                if (self::is_defined($sentence, $phrase)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        $words = self::words($text);
+        $stems = array_map([self::class, 'stem'], $words);
+        $phrase = self::stems($phrase);
+        $length = \count($phrase);
+        if ($length === 0) {
+            return false;
+        }
+        for ($i = 0; $i <= \count($stems) - $length; $i++) {
+            if (\array_slice($stems, $i, $length) !== $phrase) {
+                continue;
+            }
+            foreach (\array_slice($words, $i + $length, 4) as $next) {
+                if (\in_array($next, self::DEFINITION_WORDS, true)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Number of syllables of an English word, an estimate by vowel groups.
+     *
+     * @param string $word
+     * @return int
+     */
+    public static function syllables(string $word): int {
+        $word = strtolower(preg_replace('/[^a-z]/i', '', $word));
+        if ($word === '') {
+            return 0;
+        }
+        if (\strlen($word) <= 3) {
+            return 1;
+        }
+        $word = preg_replace(['/(?:[^laeiouy]es|ed|[^laeiouy]e)$/', '/^y/'], '', $word);
+        preg_match_all('/[aeiouy]{1,2}/', $word, $groups);
+        return max(1, \count($groups[0]));
+    }
+
+    /**
+     * Flesch reading ease of an English text, 100 is very easy and 0 very hard; null when there is not enough text.
+     *
+     * @param string $text
+     * @return ?float
+     */
+    public static function flesch(string $text): ?float {
+        $sentences = self::sentences($text);
+        $words = array_filter(self::words($text), fn($word) => preg_match('/^[a-z\'’-]+$/', $word));
+        if (\count($sentences) === 0 || \count($words) < 30) {
+            return null;
+        }
+        $syllables = array_sum(array_map([self::class, 'syllables'], $words));
+        return round(206.835 - 1.015 * (\count($words) / \count($sentences)) - 84.6 * ($syllables / \count($words)), 1);
+    }
+
+    /**
+     * The share of letters of a text that are in the Arabic script, from 0 to 1.
+     *
+     * @param string $text
+     * @return float
+     */
+    public static function arabic_ratio(string $text): float {
+        $letters = preg_match_all('/\p{L}/u', $text);
+        if (!$letters) {
+            return 0.0;
+        }
+        return preg_match_all('/\p{Arabic}/u', $text) / $letters;
+    }
+
+    /**
+     * The width in pixels of a text in a search result, an estimate for a title (20px) or a description (14px).
+     *
+     * @param string $text
+     * @param int $size font size in pixels
+     * @return int
+     */
+    public static function pixel_width(string $text, int $size = 20): int {
+        $total = 0;
+        foreach (mb_str_split($text) as $char) {
+            if (isset(self::WIDTHS[$char])) {
+                $total += self::WIDTHS[$char];
+            } else if (preg_match('/\p{Lu}/u', $char)) {
+                $total += 667;
+            } else if (preg_match('/\p{N}/u', $char)) {
+                $total += 556;
+            } else if (preg_match('/\p{Arabic}/u', $char)) {
+                $total += 520;
+            } else if (preg_match('/[\x{3040}-\x{9FFF}\x{AC00}-\x{D7AF}]/u', $char)) {
+                $total += 1000;
+            } else {
+                $total += 560;
+            }
+        }
+        return (int)round($total * $size / 1000);
+    }
+
+    /**
+     * Numbers that can be a fact or a statistic: percentages, decimals and numbers of two digits or more,
+     * without years.
+     *
+     * @param string $text
+     * @return int
+     */
+    public static function count_facts(string $text): int {
+        $text = self::normalise($text);
+        preg_match_all('/(?<![\p{L}\p{N}])\d[\d.,]*%?/u', $text, $matches);
+        $facts = 0;
+        foreach ($matches[0] as $number) {
+            $number = rtrim($number, '.,');
+            $digits = preg_replace('/\D/', '', $number);
+            if (preg_match('/^(19|20)\d\d$/', $number)) {
+                continue;
+            }
+            if (str_contains($number, '%') || strpbrk($number, '.,') !== false || \strlen($digits) >= 2) {
+                $facts++;
+            }
+        }
+        return $facts;
+    }
 }

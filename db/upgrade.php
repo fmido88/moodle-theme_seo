@@ -138,5 +138,18 @@ function xmldb_theme_seo_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026121000, 'theme', 'seo');
     }
 
+    if ($oldversion < 2026121600) {
+        // The scores of the answer engine (AEO) and generative engine (GEO) checks.
+        $table = new xmldb_table('theme_seo_analysis');
+        foreach (['aeoscore' => 'score', 'geoscore' => 'aeoscore'] as $name => $previous) {
+            $field = new xmldb_field($name, XMLDB_TYPE_INTEGER, '3', null, null, null, null, $previous);
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        upgrade_plugin_savepoint(true, 2026121600, 'theme', 'seo');
+    }
+
     return true;
 }

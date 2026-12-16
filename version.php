@@ -30,10 +30,10 @@ defined('MOODLE_INTERNAL') || die();
 $plugin->component = 'theme_seo';
 
 // This is the version of the plugin.
-$plugin->version = 2026121000;
+$plugin->version = 2026121600;
 
 // This is the named version.
-$plugin->release = '3.0.0';
+$plugin->release = '3.1.0';
 
 // This is a stable release.
 $plugin->maturity = MATURITY_STABLE;

@@ -40,6 +40,18 @@ abstract class check {
     /** For information, not part of the score. */
     public const INFO = 'info';
 
+    /** Search engine optimisation: ranking in the results of search engines. */
+    public const SEO = 'seo';
+
+    /** Answer engine optimisation: being picked as the answer, a featured snippet or a spoken answer. */
+    public const AEO = 'aeo';
+
+    /** Generative engine optimisation: being cited by the answers of AI engines. */
+    public const GEO = 'geo';
+
+    /** The groups of checks, each has its own score. */
+    public const GROUPS = [self::SEO, self::AEO, self::GEO];
+
     /**
      * Name of the check, the class name without namespace.
      * @return string
@@ -47,6 +59,29 @@ abstract class check {
     public function get_name(): string {
         $parts = explode('\\', static::class);
         return end($parts);
+    }
+
+    /**
+     * The group of a check by its name: aeo_* and geo_* checks are of their groups, the others are SEO.
+     *
+     * @param string $name name of the check
+     * @return string
+     */
+    public static function group_of(string $name): string {
+        foreach ([self::AEO, self::GEO] as $group) {
+            if (str_starts_with($name, $group . '_')) {
+                return $group;
+            }
+        }
+        return self::SEO;
+    }
+
+    /**
+     * The group of the check.
+     * @return string
+     */
+    public function get_group(): string {
+        return self::group_of($this->get_name());
     }
 
     /**
@@ -75,7 +110,7 @@ abstract class check {
      * Run the check and return its result.
      *
      * @param page $page
-     * @return array{check: string, status: string, string: string, a: mixed, weight: int}
+     * @return array{check: string, group: string, status: string, string: string, a: mixed, weight: int}
      */
     public function run(page $page): array {
         if ($this->needs_keyword() && $page->get_focus_keyword() === '') {
@@ -85,6 +120,7 @@ abstract class check {
         }
         return [
             'check'  => $this->get_name(),
+            'group'  => $this->get_group(),
             'status' => $status,
             'string' => $string,
             'a'      => $a,

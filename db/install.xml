@@ -37,6 +37,8 @@
         <FIELD NAME="urlhash" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="sha1 of the normalised url"/>
         <FIELD NAME="url" TYPE="char" LENGTH="1333" NOTNULL="true" SEQUENCE="false" COMMENT="The analysed url"/>
         <FIELD NAME="score" TYPE="int" LENGTH="3" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Score from 0 to 100"/>
+        <FIELD NAME="aeoscore" TYPE="int" LENGTH="3" NOTNULL="false" SEQUENCE="false" COMMENT="Answer engine optimisation score, 0 to 100"/>
+        <FIELD NAME="geoscore" TYPE="int" LENGTH="3" NOTNULL="false" SEQUENCE="false" COMMENT="Generative engine optimisation score, 0 to 100"/>
         <FIELD NAME="keyword" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="The focus keyword of the page"/>
         <FIELD NAME="problems" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Number of problems found"/>
         <FIELD NAME="warnings" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Number of warnings found"/>

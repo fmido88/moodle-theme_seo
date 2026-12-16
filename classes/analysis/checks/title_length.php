@@ -34,6 +34,9 @@ class title_length extends check {
     /** Longest title shown whole in the search results, in characters. */
     public const MAX = 60;
 
+    /** Width in pixels (20px font) search results show before cutting the title. */
+    public const MAX_PIXELS = 600;
+
     /**
      * Weight of the check.
      * @return int
@@ -58,6 +61,10 @@ class title_length extends check {
         }
         if ($length > self::MAX) {
             return [self::WARNING, 'title_long', $a];
+        }
+        $pixels = \theme_seo\analysis\text::pixel_width($page->title);
+        if ($pixels > self::MAX_PIXELS) {
+            return [self::WARNING, 'title_wide', $a + ['pixels' => $pixels, 'maxpixels' => self::MAX_PIXELS]];
         }
         return [self::GOOD, 'title_ok', $a];
     }

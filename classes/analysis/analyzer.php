@@ -33,12 +33,19 @@ use theme_seo\generator;
 class analyzer {
     /** The checks, in the order they are shown. */
     public const CHECKS = [
-        'accessible', 'indexable',
+        'accessible', 'indexable', 'crawler_access',
         'title_length', 'description_length',
         'focus_keyword', 'keyword_in_title', 'keyword_in_description', 'keyword_in_intro',
         'keyword_density', 'keyword_in_headings', 'secondary_keywords',
-        'content_length', 'headings', 'readability', 'images_alt', 'links',
+        'content_length', 'headings', 'heading_order', 'readability', 'images_alt', 'images_performance', 'links',
+        'language', 'viewport', 'url_quality', 'hreflang',
         'canonical', 'social', 'structured_data', 'performance',
+        // Answer engine optimisation.
+        'aeo_question_headings', 'aeo_direct_answers', 'aeo_answer_first', 'aeo_definition', 'aeo_concise',
+        'aeo_lists_tables', 'aeo_faq_schema', 'aeo_snippet_controls',
+        // Generative engine optimisation.
+        'geo_ai_crawlers', 'geo_renderable', 'geo_authorship', 'geo_freshness', 'geo_entity', 'geo_citations',
+        'geo_evidence', 'geo_chunks', 'geo_llms_txt',
     ];
 
     /** Points of each status, the score is their weighted average. */
@@ -79,29 +86,67 @@ class analyzer {
     }
 
     /**
+     * The group of a result: results stored before the groups existed are SEO.
+     *
+     * @param array $result
+     * @return string
+     */
+    public static function result_group(array $result): string {
+        return $result['group'] ?? check::group_of($result['check']);
+    }
+
+    /**
+     * The scores of the groups of checks (seo, aeo and geo); null for a group that has no scored result.
+     *
+     * @param array[] $results
+     * @return array<string, ?int>
+     */
+    public static function scores(array $results): array {
+        $scores = [];
+        $blocked = self::is_blocked($results);
+        foreach (check::GROUPS as $group) {
+            $scored = array_filter($results, fn($result) => self::result_group($result) === $group
+                && isset(self::POINTS[$result['status']]));
+            $scores[$group] = (empty($scored) && !$blocked) ? null : self::score($results, $group);
+        }
+        return $scores;
+    }
+
+    /**
+     * Whether a page cannot be opened or indexed, so that nothing else matters.
+     *
+     * @param array[] $results
+     * @return bool
+     */
+    protected static function is_blocked(array $results): bool {
+        foreach ($results as $result) {
+            if (\in_array($result['check'], ['accessible', 'indexable']) && $result['status'] === check::PROBLEM) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * The score of results, from 0 to 100. Information results do not count.
      *
      * @param array[] $results
+     * @param string $group the group of checks, the score of the SEO checks by default
      * @return int
      */
-    public static function score(array $results): int {
+    public static function score(array $results, string $group = check::SEO): int {
         $total = 0;
         $points = 0;
         foreach ($results as $result) {
-            if (!isset(self::POINTS[$result['status']])) {
+            if (!isset(self::POINTS[$result['status']]) || self::result_group($result) !== $group) {
                 continue;
             }
             $total += $result['weight'];
             $points += $result['weight'] * self::POINTS[$result['status']];
         }
-        if ($total === 0) {
+        // A page search engines can not open or index scores nothing, in any group.
+        if ($total === 0 || self::is_blocked($results)) {
             return 0;
-        }
-        // A page search engines can not open or index scores nothing.
-        foreach ($results as $result) {
-            if (\in_array($result['check'], ['accessible', 'indexable']) && $result['status'] === check::PROBLEM) {
-                return 0;
-            }
         }
         return (int)round($points / $total * 100);
     }
@@ -162,6 +207,9 @@ class analyzer {
         $record->urlhash = $hash;
         $record->url = $url;
         $record->score = $score;
+        $scores = self::scores($results);
+        $record->aeoscore = $scores[check::AEO];
+        $record->geoscore = $scores[check::GEO];
         $record->keyword = \core_text::substr($page->get_focus_keyword(), 0, 255);
         $record->problems = \count(array_filter($results, fn($result) => $result['status'] === check::PROBLEM));
         $record->warnings = \count(array_filter($results, fn($result) => $result['status'] === check::WARNING));
@@ -231,6 +279,7 @@ class analyzer {
         foreach ($record->results as $result) {
             $results[] = [
                 'check'  => $result['check'],
+                'group'  => self::result_group($result),
                 'status' => $result['status'],
                 'text'   => self::get_result_text($result),
                 'weight' => (int)$result['weight'],
@@ -241,7 +290,10 @@ class analyzer {
             ];
         }
         $page = $record->pagedata;
+        $scores = self::scores($record->results);
+        $scores[check::SEO] = (int)$record->score;
         return [
+            'groups'       => self::export_groups($results, $scores),
             'id'           => (int)$record->id,
             'url'          => $record->url,
             'score'        => (int)$record->score,
@@ -264,6 +316,40 @@ class analyzer {
                 'internal' => (bool)$link['internal'],
             ], $page['links'] ?? []),
         ];
+    }
+
+    /**
+     * The results split by group, each with its score, for the report and the SEO panel.
+     *
+     * @param array[] $results exported results, with their group
+     * @param array<string, ?int> $scores score of each group
+     * @return array[]
+     */
+    public static function export_groups(array $results, array $scores): array {
+        $groups = [];
+        foreach (check::GROUPS as $group) {
+            $items = array_values(array_filter($results, fn($result) => $result['group'] === $group));
+            $score = $scores[$group] ?? null;
+            $level = self::score_level((int)$score);
+            $groups[] = [
+                'key'          => $group,
+                'name'         => get_string('group_' . $group, 'theme_seo'),
+                'description'  => get_string('group_' . $group . '_desc', 'theme_seo'),
+                'active'       => $group === check::SEO,
+                'hasscore'     => $score !== null,
+                'score'        => (int)$score,
+                'scorelevel'   => $level,
+                'scoregood'    => $score !== null && $level === 'good',
+                'scoreaverage' => $score !== null && $level === 'average',
+                'scorepoor'    => $score !== null && $level === 'poor',
+                'problems'     => array_values(array_filter($items, fn($result) => $result['isproblem'])),
+                'warnings'     => array_values(array_filter($items, fn($result) => $result['iswarning'])),
+                'goods'        => array_values(array_filter($items, fn($result) => $result['isgood'])),
+                'infos'        => array_values(array_filter($items, fn($result) => $result['isinfo'])),
+                'hasresults'   => !empty($items),
+            ];
+        }
+        return $groups;
     }
 
     /**

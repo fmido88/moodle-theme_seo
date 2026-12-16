@@ -24,6 +24,15 @@ Feature: Admins manage the SEO of a page from its footer
     And I should see "Shared link preview"
     And "[data-region='seo-score']" "css_element" should exist
     And "[data-region='serp-title']" "css_element" should exist
+    # The three groups of checks, each with its tab and score.
+    And "#theme-seo-tab-seo" "css_element" should exist
+    And "#theme-seo-tab-aeo [data-region='group-score']" "css_element" should exist
+    And "#theme-seo-tab-geo [data-region='group-score']" "css_element" should exist
+    When I click on "#theme-seo-tab-aeo" "css_element"
+    Then I should see "Answer engine optimisation"
+    And "[data-check='aeo_question_headings']" "css_element" should be visible
+    When I click on "#theme-seo-tab-geo" "css_element"
+    Then "[data-check='geo_ai_crawlers']" "css_element" should be visible
 
   Scenario: The admin analyses a page from the report
     Given the following config values are set as admin:
@@ -34,6 +43,9 @@ Feature: Admins manage the SEO of a page from its footer
     When I press "Analyse"
     Then I should see "SEO score"
     And I should see "Search engines can open the page."
+    And "#theme-seo-tab-aeo" "css_element" should exist
+    And "#theme-seo-tab-geo" "css_element" should exist
+    And I should see "Generative engine optimisation"
     And I follow "Back to the report"
     And I should see "/login/index.php" in the ".theme-seo-analysis-table" "css_element"
 

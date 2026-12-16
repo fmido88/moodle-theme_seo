@@ -31,6 +31,19 @@ class structured_data extends check {
      * Weight of the check.
      * @return int
      */
+    /** Properties Google asks for, by type. */
+    public const REQUIRED = [
+        'Article' => ['headline', 'author', 'datePublished'],
+        'NewsArticle' => ['headline', 'author', 'datePublished'],
+        'BlogPosting' => ['headline', 'author', 'datePublished'],
+        'Course' => ['name', 'description', 'provider'],
+        'FAQPage' => ['mainEntity'],
+        'Organization' => ['name'],
+        'LocalBusiness' => ['name', 'address'],
+        'Product' => ['name'],
+        'BreadcrumbList' => ['itemListElement'],
+    ];
+
     public function get_weight(): int {
         return 3;
     }
@@ -46,6 +59,14 @@ class structured_data extends check {
         }
         if (empty($page->schematypes)) {
             return [self::WARNING, 'structureddata_none'];
+        }
+        foreach (self::REQUIRED as $type => $properties) {
+            foreach ($page->get_schemas($type) as $node) {
+                $missing = array_filter($properties, fn($property) => empty($node[$property]));
+                if (!empty($missing)) {
+                    return [self::WARNING, 'structureddata_missing', ['type' => $type, 'properties' => implode(', ', $missing)]];
+                }
+            }
         }
         return [self::GOOD, 'structureddata_ok', implode(', ', $page->schematypes)];
     }

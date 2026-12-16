@@ -34,6 +34,12 @@ class readability extends check {
     /** Longest acceptable average sentence, in words. */
     public const MAX_SENTENCE = 25;
 
+    /** Flesch reading ease (English) below which the text is very hard to read. */
+    public const HARD = 30;
+
+    /** Flesch reading ease (English) below which the text is difficult to read. */
+    public const DIFFICULT = 50;
+
     /** A paragraph with more words than this is too long. */
     public const LONG_PARAGRAPH = 150;
 
@@ -73,6 +79,13 @@ class readability extends check {
         }
         if ($long > 0) {
             return [self::WARNING, 'readability_longparagraphs', $long];
+        }
+        $flesch = text::flesch($page->text);
+        if ($flesch !== null && $flesch < self::HARD) {
+            return [self::PROBLEM, 'readability_hard', $flesch];
+        }
+        if ($flesch !== null && $flesch < self::DIFFICULT) {
+            return [self::WARNING, 'readability_difficult', $flesch];
         }
         return [self::GOOD, 'readability_ok', $average];
     }
