@@ -35,6 +35,7 @@ Feature: Admins manage the SEO of a page from its footer
     And "#theme-seo-tab-geo [data-region='group-score']" "css_element" should exist
     When I click on "#theme-seo-tab-aeo" "css_element"
     Then I should see "Answer engine optimisation"
+    And "[data-check='aeo_question_headings'] [data-region='check-basis']" "css_element" should exist
     And "[data-check='aeo_question_headings']" "css_element" should be visible
     When I click on "#theme-seo-tab-geo" "css_element"
     Then "[data-check='geo_ai_crawlers']" "css_element" should be visible
@@ -106,6 +107,119 @@ Feature: Admins manage the SEO of a page from its footer
     And I should see "Required" in the "[data-region='se-added']" "css_element"
     And I click on "[data-region='schema-editor'] [data-action='se-advanced']" "css_element"
     And "[data-region='schema-json']" "css_element" should be visible
+
+  @javascript
+  Scenario: Changing the fields writes the JSON at once
+    Given I log in as "admin"
+    And I visit "/theme/seo/manage.php?pageurl=/&contextid=1"
+    And I expand all fieldsets
+    And I set the field with xpath "//div[@data-region='schema-editor']//select[@aria-label='Type of entry to add']" to "Course"
+    And I click on "[data-region='schema-editor'] [data-action='se-add-node']" "css_element"
+    When I set the field with xpath "//div[@data-region='se-added']//div[@data-property='name']//input" to "Fields write the JSON"
+    And I click on "[data-region='schema-editor'] [data-action='se-advanced']" "css_element"
+    Then the structured data JSON should contain "Fields write the JSON"
+    And the structured data JSON should contain "\"@type\": \"Course\""
+
+  @javascript
+  Scenario: Changing the JSON fills the fields
+    Given I log in as "admin"
+    And I visit "/theme/seo/manage.php?pageurl=/&contextid=1"
+    And I expand all fieldsets
+    And I click on "[data-region='schema-editor'] [data-action='se-advanced']" "css_element"
+    When I set the structured data JSON to "{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"Course\",\"name\":\"From the JSON\",\"description\":\"Written by an advanced user\"}]}"
+    Then "[data-region='se-added'] [data-type='Course']" "css_element" should be visible
+    And the field with xpath "//div[@data-region='se-added']//div[@data-property='name']//input" matches value "From the JSON"
+    And the field with xpath "//div[@data-region='se-added']//div[@data-property='description']//*[self::input or self::textarea]" matches value "Written by an advanced user"
+
+  @javascript
+  Scenario: Invalid JSON keeps the fields working and hiding the JSON leaves them editable
+    Given I log in as "admin"
+    And I visit "/theme/seo/manage.php?pageurl=/&contextid=1"
+    And I expand all fieldsets
+    And I set the field with xpath "//div[@data-region='schema-editor']//select[@aria-label='Type of entry to add']" to "Course"
+    And I click on "[data-region='schema-editor'] [data-action='se-add-node']" "css_element"
+    And I click on "[data-region='schema-editor'] [data-action='se-advanced']" "css_element"
+    When I set the structured data JSON to "{this is not json"
+    Then I should see "The fields keep the last valid markup until this is fixed."
+    And "[data-region='se-added'] [data-type='Course']" "css_element" should be visible
+    # The JSON is fixed, the message goes away.
+    And I set the structured data JSON to "{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"Course\",\"name\":\"Fixed JSON\"}]}"
+    And I should not see "The fields keep the last valid markup until this is fixed."
+    And the field with xpath "//div[@data-region='se-added']//div[@data-property='name']//input" matches value "Fixed JSON"
+    # Hiding the JSON leaves the fields editable and the JSON follows them.
+    And I click on "[data-region='schema-editor'] [data-action='se-advanced']" "css_element"
+    And I set the field with xpath "//div[@data-region='se-added']//div[@data-property='name']//input" to "Edited with the JSON hidden"
+    And I click on "[data-region='schema-editor'] [data-action='se-advanced']" "css_element"
+    And the structured data JSON should contain "Edited with the JSON hidden"
+
+  @javascript
+  Scenario: The reset button goes back to the generated markup
+    Given I log in as "admin"
+    And I visit "/theme/seo/manage.php?pageurl=/&contextid=1"
+    And I expand all fieldsets
+    And I set the field with xpath "//div[@data-region='schema-editor']//select[@aria-label='Type of entry to add']" to "Course"
+    And I click on "[data-region='schema-editor'] [data-action='se-add-node']" "css_element"
+    And I click on "[data-region='schema-editor'] [data-action='se-advanced']" "css_element"
+    When I click on "[data-action='se-use-automatic']" "css_element"
+    Then "[data-region='se-added'] [data-type='Course']" "css_element" should not exist
+    And the structured data JSON should not contain "\"@type\": \"Course\""
+
+  @javascript
+  Scenario: Structured data written with the fields is saved and published on the page
+    Given the following config values are set as admin:
+      | enablemyhome    | 1 |
+      | defaulthomepage | 0 |
+      | forcelogin      | 0 |
+    And I log in as "admin"
+    And I visit "/theme/seo/manage.php?pageurl=/&contextid=1"
+    And I expand all fieldsets
+    And I set the field with xpath "//div[@data-region='schema-editor']//select[@aria-label='Type of entry to add']" to "Course"
+    And I click on "[data-region='schema-editor'] [data-action='se-add-node']" "css_element"
+    And I set the field with xpath "//div[@data-region='se-added']//div[@data-property='name']//input" to "Published by the editor"
+    And I set the field with xpath "//div[@data-region='se-added']//div[@data-property='description']//*[self::input or self::textarea]" to "A course written in the SEO manager"
+    And I press "Save changes"
+    When I visit "/"
+    Then the page should have structured data containing "Published by the editor"
+    # The fields are filled again when the manager is opened.
+    And I visit "/theme/seo/manage.php?pageurl=/&contextid=1"
+    And I expand all fieldsets
+    And the field with xpath "//div[@data-region='se-added']//div[@data-property='name']//input" matches value "Published by the editor"
+
+  @javascript
+  Scenario: The live preview follows the title and shows the score and the groups
+    Given the following config values are set as admin:
+      | enablemyhome    | 1 |
+      | defaulthomepage | 0 |
+      | forcelogin      | 0 |
+    And I log in as "admin"
+    And I visit "/theme/seo/manage.php?pageurl=/&contextid=1"
+    And I expand all fieldsets
+    And "[data-region='live-preview']" "css_element" should be visible
+    When I set the field "Title" to "A title typed in the manager"
+    Then I should see "A title typed in the manager" in the "[data-region='live-title']" "css_element"
+    And "[data-region='live-scores'] *" "css_element" should exist
+    And "[data-region='live-groups'] #theme-seo-tab-aeo" "css_element" should exist
+    And "[data-region='live-groups'] #theme-seo-tab-geo" "css_element" should exist
+    # What no search engine documents is labelled as a rule of thumb.
+    And "[data-region='live-groups'] [data-region='check-basis']" "css_element" should exist
+
+  @javascript
+  Scenario: The live preview lists the GEO checks in their own tab
+    Given the following config values are set as admin:
+      | enablemyhome    | 1 |
+      | defaulthomepage | 0 |
+      | forcelogin      | 0 |
+    And I log in as "admin"
+    And I visit "/theme/seo/manage.php?pageurl=/&contextid=1"
+    And I expand all fieldsets
+    When I click on "[data-region='live-groups'] #theme-seo-tab-geo" "css_element"
+    Then "[data-region='live-groups'] [data-check='geo_ai_crawlers']" "css_element" should be visible
+
+  Scenario: The site serves robots.txt for crawlers
+    When I visit "/theme/seo/robots.php"
+    Then the response should contain "User-agent"
+    And the response should contain "Sitemap:"
+
   Scenario: Other users get no SEO manager
     Given I log in as "student1"
     When I am on site homepage
