@@ -365,7 +365,7 @@ final class analysis_checks_test extends \advanced_testcase {
         $filler = static fn(int $count) => implode(' ', array_fill(0, $count, 'word'));
         return [
             'good' => ['php ' . $filler(99), 'php', check::GOOD, 'keyworddensity_ok', 1.0, 1],
-            'low' => ['php ' . $filler(399), 'php', check::WARNING, 'keyworddensity_low', 0.3, 1],
+            'rare is fine' => ['php ' . $filler(399), 'php', check::GOOD, 'keyworddensity_ok', 0.3, 1],
             'high' => [str_repeat('php ', 10) . $filler(90), 'php', check::WARNING, 'keyworddensity_high', 10.0, 10],
             'phrase counts all its words' => ['learn php ' . $filler(98), 'learn php', check::GOOD, 'keyworddensity_ok', 2.0, 1],
             'absent' => [$filler(100), 'php', check::WARNING, 'keyworddensity_low', 0.0, 0],
@@ -437,9 +437,10 @@ final class analysis_checks_test extends \advanced_testcase {
         return [
             'long' => [300, check::GOOD, 'contentlength_ok'],
             'very long' => [1200, check::GOOD, 'contentlength_ok'],
-            'short' => [299, check::WARNING, 'contentlength_short'],
-            'lower limit' => [150, check::WARNING, 'contentlength_short'],
-            'too short' => [149, check::PROBLEM, 'contentlength_veryshort'],
+            'not thin' => [150, check::GOOD, 'contentlength_ok'],
+            'short' => [149, check::WARNING, 'contentlength_short'],
+            'lower limit' => [50, check::WARNING, 'contentlength_short'],
+            'almost empty' => [49, check::PROBLEM, 'contentlength_veryshort'],
             'empty' => [0, check::PROBLEM, 'contentlength_veryshort'],
         ];
     }

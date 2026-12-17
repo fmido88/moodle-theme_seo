@@ -38,9 +38,14 @@ class hreflang extends check {
             return [self::INFO, 'hreflang_none'];
         }
         $invalid = array_filter($page->hreflangs,
-            fn($code) => !preg_match('/^(x-default|[a-z]{2,3}(-[a-z0-9]{2,8})*)$/i', $code));
+            fn($code) => !preg_match('/^(x-default|[a-z]{2}(-[a-z]{4})?(-([a-z]{2}|\d{3}))?)$/i', $code));
         if (!empty($invalid)) {
             return [self::PROBLEM, 'hreflang_invalid', implode(', ', $invalid)];
+        }
+        // Google asks for fully qualified urls in the alternates.
+        $relative = array_keys(array_filter($page->hreflanghrefs, fn($href) => !preg_match('#^https?://#i', $href)));
+        if (!empty($relative)) {
+            return [self::WARNING, 'hreflang_relative', implode(', ', $relative)];
         }
         $own = strtolower(strtok(str_replace('_', '-', $page->lang), '-') ?: '');
         $codes = array_map(fn($code) => strtolower(strtok($code, '-')), $page->hreflangs);

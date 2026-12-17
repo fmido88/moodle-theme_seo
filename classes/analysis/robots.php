@@ -28,6 +28,9 @@ class robots {
     /** @var array[] groups: ['agents' => string[], 'rules' => [[bool allow, string path]]] */
     protected array $groups = [];
 
+    /** @var string[] the sitemaps the file points to */
+    public array $sitemaps = [];
+
     /**
      * Parse the content of a robots.txt file.
      *
@@ -45,7 +48,12 @@ class robots {
             }
             [$field, $value] = array_map('trim', explode(':', $line, 2));
             $field = strtolower($field);
-            if ($field === 'user-agent') {
+            if ($field === 'sitemap') {
+                // The value was split at the first colon only, the address keeps its own.
+                if ($value !== '') {
+                    $this->sitemaps[] = $value;
+                }
+            } else if ($field === 'user-agent') {
                 if ($inrules) {
                     $groups[] = ['agents' => $agents, 'rules' => $rules];
                     $agents = [];

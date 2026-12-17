@@ -469,9 +469,9 @@ final class aeo_geo_test extends \advanced_testcase {
 
         $this->assertSame('good:aeo_faq_ok', $this->run_check($check,
             $this->make_page($questions, '<script type="application/ld+json">' . $valid . '</script>')));
-        $this->assertSame('problem:aeo_faq_invalid', $this->run_check($check,
+        $this->assertSame('warning:aeo_faq_invalid', $this->run_check($check,
             $this->make_page($questions, '<script type="application/ld+json">' . $invalid . '</script>')));
-        $this->assertSame('warning:aeo_faq_missing', $this->run_check($check, $this->make_page($questions)));
+        $this->assertSame('info:aeo_faq_missing', $this->run_check($check, $this->make_page($questions)));
         $this->assertSame('info:aeo_faq_na', $this->run_check($check, $this->make_page('<p>x</p>')));
         $howto = json_encode(['@type' => 'HowTo', 'name' => 'Steps']);
         $this->assertSame('good:aeo_faq_ok', $this->run_check($check,
@@ -561,7 +561,7 @@ final class aeo_geo_test extends \advanced_testcase {
         $this->assertSame('', $site->llms);
         $this->assertSame('https://example.com', $site->origin);
         site::for_page($page);
-        $this->assertSame(2, $calls);
+        $this->assertSame(3, $calls);
 
         site::set_fetcher(fn() => ['code' => 404, 'body' => '']);
         $this->assertNull(site::for_page($page)->robots);
@@ -587,6 +587,16 @@ final class aeo_geo_test extends \advanced_testcase {
         $this->assertSame('problem:geo_crawlers_blocked', $result['status'] . ':' . $result['string']);
         $this->assertSame('OAI-SearchBot', $result['a']);
 
+        // Fetchers that act for a user are only information: vendors say robots.txt may not apply to them.
+        $this->set_site_files(['robots.txt' => [200, "User-agent: ChatGPT-User
+Disallow: /
+User-agent: Perplexity-User
+Disallow: /
+"]]);
+        $result = $check->run($page);
+        $this->assertSame('info:geo_crawlers_user', $result['status'] . ':' . $result['string']);
+        $this->assertStringContainsString('ChatGPT-User', $result['a']);
+
         // Only the path of the page matters.
         $this->set_site_files(['robots.txt' => [200, "User-agent: PerplexityBot\nDisallow: /admin/\n"]]);
         $this->assertSame('good:geo_crawlers_ok', $this->run_check($check, $page));
@@ -605,7 +615,7 @@ final class aeo_geo_test extends \advanced_testcase {
         $this->set_site_files(['llms.txt' => [200, "# Example\n\n> A school\n"]]);
         $this->assertSame('good:geo_llms_ok', $this->run_check($check, $page));
         $this->set_site_files(['llms.txt' => [200, "Just text"]]);
-        $this->assertSame('warning:geo_llms_invalid', $this->run_check($check, $page));
+        $this->assertSame('info:geo_llms_invalid', $this->run_check($check, $page));
     }
 
     /**
@@ -627,7 +637,7 @@ final class aeo_geo_test extends \advanced_testcase {
         $date = fn(int $days) => '<meta property="article:modified_time" content="' . gmdate('c', time() - $days * DAYSECS) . '">';
         $this->assertSame('warning:geo_dates_none', $this->run_check($check, $this->make_page('<p>x</p>')));
         $this->assertSame('good:geo_dates_ok', $this->run_check($check, $this->make_page('<p>x</p>', $date(30))));
-        $this->assertSame('warning:geo_dates_old', $this->run_check($check, $this->make_page('<p>x</p>', $date(500))));
+        $this->assertSame('info:geo_dates_old', $this->run_check($check, $this->make_page('<p>x</p>', $date(500))));
         $this->assertSame('warning:geo_dates_stale', $this->run_check($check, $this->make_page('<p>x</p>', $date(1000))));
         // The modification date wins over the publication date.
         $both = $date(10) . '<meta property="article:published_time" content="' . gmdate('c', time() - 2000 * DAYSECS) . '">';
@@ -786,6 +796,12 @@ final class aeo_geo_test extends \advanced_testcase {
         $this->assertSame('good:hreflang_ok', $this->run_check($check, $this->make_page('<p>x</p>', $link('en-GB') . $link('x-default'))));
         $this->assertSame('warning:hreflang_noself', $this->run_check($check, $this->make_page('<p>x</p>', $link('ar') . $link('fr'))));
         $this->assertSame('problem:hreflang_invalid', $this->run_check($check, $this->make_page('<p>x</p>', $link('english'))));
+        // Only an ISO 639-1 language, an optional script and an optional region are valid.
+        $this->assertSame('problem:hreflang_invalid', $this->run_check($check, $this->make_page('<p>x</p>', $link('eng'))));
+        $this->assertSame('good:hreflang_ok', $this->run_check($check, $this->make_page('<p>x</p>', $link('en') . $link('zh-Hans') . $link('zh-Hans-CN'))));
+        // The alternates are fully qualified urls.
+        $this->assertSame('warning:hreflang_relative', $this->run_check($check, $this->make_page('<p>x</p>',
+            '<link rel="alternate" hreflang="en" href="/en/page">')));
     }
 
     /**

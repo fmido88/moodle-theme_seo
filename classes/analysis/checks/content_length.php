@@ -27,18 +27,18 @@ use theme_seo\analysis\page;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class content_length extends check {
-    /** Least number of words of a good page. */
-    public const GOOD_WORDS = 300;
-
-    /** Least number of words of a page that is only short. */
+    /** Least number of words of a page that is not thin: Google has no preferred length. */
     public const MIN_WORDS = 150;
+
+    /** Fewer words than this and the page is almost empty. */
+    public const EMPTY_WORDS = 50;
 
     /**
      * Weight of the check.
      * @return int
      */
     public function get_weight(): int {
-        return 8;
+        return 2;
     }
 
     /**
@@ -48,10 +48,10 @@ class content_length extends check {
      */
     protected function evaluate(page $page): array {
         $words = $page->count_words();
-        if ($words >= self::GOOD_WORDS) {
+        if ($words >= self::MIN_WORDS) {
             return [self::GOOD, 'contentlength_ok', $words];
         }
-        if ($words >= self::MIN_WORDS) {
+        if ($words >= self::EMPTY_WORDS) {
             return [self::WARNING, 'contentlength_short', $words];
         }
         return [self::PROBLEM, 'contentlength_veryshort', $words];

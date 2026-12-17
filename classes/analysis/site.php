@@ -39,6 +39,9 @@ class site {
     /** @var string the content of llms.txt, empty when the site has none */
     public string $llms = '';
 
+    /** @var string the content of sitemap.xml, empty when the site has none at the default address */
+    public string $sitemap = '';
+
     /**
      * Replace the way files are fetched (tests).
      *
@@ -86,6 +89,7 @@ class site {
             $data = [
                 'robots' => self::fetch($origin . '/robots.txt'),
                 'llms'   => self::fetch($origin . '/llms.txt', true),
+                'sitemap' => self::fetch($origin . '/sitemap.xml', true),
             ];
             $cache?->set($key, $data);
         }
@@ -94,6 +98,7 @@ class site {
         $site->origin = $origin;
         $site->robots = $data['robots'] === null ? null : new robots($data['robots']);
         $site->llms = (string)$data['llms'];
+        $site->sitemap = (string)($data['sitemap'] ?? '');
         self::$sites[$origin] = $site;
         return $site;
     }

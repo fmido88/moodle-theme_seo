@@ -31,9 +31,11 @@ use theme_seo\analysis\site;
 class geo_ai_crawlers extends check {
     /** Bots that fetch pages to answer a question or to build a search index: blocking them hides the page from answers. */
     public const ANSWER_BOTS = [
-        'Googlebot', 'Bingbot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Perplexity-User',
-        'Claude-SearchBot', 'Claude-User',
+        'Googlebot', 'Bingbot', 'OAI-SearchBot', 'PerplexityBot', 'Claude-SearchBot',
     ];
+
+    /** Fetchers that act for a user who asked for the page: vendors say robots.txt may not apply to them. */
+    public const USER_BOTS = ['ChatGPT-User', 'Perplexity-User', 'Claude-User'];
 
     /** Bots that collect text to train models. */
     public const TRAINING_BOTS = [
@@ -68,6 +70,10 @@ class geo_ai_crawlers extends check {
         $answer = self::blocked($page, self::ANSWER_BOTS);
         if (!empty($answer)) {
             return [self::PROBLEM, 'geo_crawlers_blocked', implode(', ', $answer)];
+        }
+        $user = self::blocked($page, self::USER_BOTS);
+        if (!empty($user)) {
+            return [self::INFO, 'geo_crawlers_user', implode(', ', $user)];
         }
         $training = self::blocked($page, self::TRAINING_BOTS);
         if (!empty($training)) {

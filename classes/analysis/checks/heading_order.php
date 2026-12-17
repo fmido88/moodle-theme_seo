@@ -30,7 +30,7 @@ use theme_seo\analysis\page;
 class heading_order extends check {
     #[\Override]
     public function get_weight(): int {
-        return 3;
+        return 1;
     }
 
     #[\Override]

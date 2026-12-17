@@ -101,6 +101,9 @@ class analyze_page extends external_api {
             'iswarning' => new external_value(PARAM_BOOL, 'Status is warning'),
             'isproblem' => new external_value(PARAM_BOOL, 'Status is problem'),
             'isinfo'    => new external_value(PARAM_BOOL, 'Status is info'),
+            'basis'     => new external_value(PARAM_ALPHA, 'official, research or heuristic', VALUE_DEFAULT, 'heuristic'),
+            'basislabel' => new external_value(PARAM_TEXT, 'Label shown for results that are not official', VALUE_DEFAULT, ''),
+            'basishelp' => new external_value(PARAM_TEXT, 'What the basis of the check means', VALUE_DEFAULT, ''),
             'hasfixes'  => new external_value(PARAM_BOOL, 'The result has fix buttons'),
             'fixes'     => new external_multiple_structure(new external_single_structure([
                 'label' => new external_value(PARAM_TEXT, 'Text of the button'),

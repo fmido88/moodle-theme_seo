@@ -28,9 +28,6 @@ use theme_seo\analysis\text;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class keyword_density extends check {
-    /** Lowest good density, in percent. */
-    public const MIN = 0.5;
-
     /** Highest good density, in percent. */
     public const MAX = 3.0;
 
@@ -39,7 +36,7 @@ class keyword_density extends check {
      * @return int
      */
     public function get_weight(): int {
-        return 5;
+        return 2;
     }
 
     /**
@@ -65,7 +62,7 @@ class keyword_density extends check {
         $density = $count * max(1, text::count_words($keyword)) / $total * 100;
         $a = ['density' => round($density, 1), 'count' => $count];
 
-        if ($density < self::MIN) {
+        if ($count === 0) {
             return [self::WARNING, 'keyworddensity_low', $a];
         }
         if ($density > self::MAX) {

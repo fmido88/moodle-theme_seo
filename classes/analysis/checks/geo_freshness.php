@@ -35,7 +35,7 @@ class geo_freshness extends check {
 
     #[\Override]
     public function get_weight(): int {
-        return 5;
+        return 2;
     }
 
     #[\Override]
@@ -50,7 +50,7 @@ class geo_freshness extends check {
             return [self::WARNING, 'geo_dates_stale', $a];
         }
         if ($days > self::OLD) {
-            return [self::WARNING, 'geo_dates_old', $a];
+            return [self::INFO, 'geo_dates_old', $a];
         }
         return [self::GOOD, 'geo_dates_ok', $a];
     }

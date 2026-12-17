@@ -39,7 +39,7 @@ class description_length extends check {
      * @return int
      */
     public function get_weight(): int {
-        return 6;
+        return 3;
     }
 
     /**

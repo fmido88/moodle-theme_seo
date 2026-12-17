@@ -42,7 +42,7 @@ final class schema_entries_test extends \advanced_testcase {
                 ['@type' => 'Script', 'name' => 'x'],
                 ['@type' => 'Event', 'name' => 'Open day'],
                 ['@type' => 'Event', 'name' => 'Open day', 'startDate' => '2027-01-05T10:00', 'location' => [
-                    '@type' => 'Place', 'name' => 'Hall', 'url' => 'javascript:alert(1)', 'bogus' => 'x',
+                    '@type' => 'Place', 'name' => 'Hall', 'address' => '1 Main St', 'url' => 'javascript:alert(1)', 'bogus' => 'x',
                 ], 'eventAttendanceMode' => 'OnlineEventAttendanceMode'],
                 ['@type' => 'FAQPage', 'mainEntity' => [
                     ['@type' => 'Question', 'name' => 'Why?', 'acceptedAnswer' => ['@type' => 'Answer', 'text' => '']],
@@ -55,7 +55,7 @@ final class schema_entries_test extends \advanced_testcase {
         $event = $clean['nodes'][0];
         $this->assertSame('Event', $event['@type']);
         $this->assertSame('https://schema.org/OnlineEventAttendanceMode', $event['eventAttendanceMode']);
-        $this->assertSame(['@type' => 'Place', 'name' => 'Hall'], $event['location']);
+        $this->assertSame(['@type' => 'Place', 'name' => 'Hall', 'address' => '1 Main St'], $event['location']);
         $this->assertSame([['title' => 'Good', 'url' => 'https://who.int/x']], $clean['sources']);
     }
 
@@ -91,7 +91,8 @@ final class schema_entries_test extends \advanced_testcase {
         $this->assertFalse(local\schema_catalogue::has_type('EventAttendanceModeEnumeration'));
         $this->assertContains('name', local\schema_catalogue::properties('Course'));
         $this->assertContains('courseCode', local\schema_catalogue::properties('Course'));
-        $this->assertSame(['name', 'description', 'provider'], local\schema_catalogue::requirements('Course')['required']);
+        $this->assertSame(['name', 'description'], local\schema_catalogue::requirements('Course')['required']);
+        $this->assertContains('provider', local\schema_catalogue::requirements('Course')['recommended']);
         $this->assertSame(local\schema_catalogue::KIND_ENUM, local\schema_catalogue::kind('eventAttendanceMode'));
         $this->assertSame(local\schema_catalogue::KIND_DATETIME, local\schema_catalogue::kind('startDate'));
         $this->assertTrue(local\schema_catalogue::accepts('provider', 'EducationalOrganization'));

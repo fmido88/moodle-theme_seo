@@ -31,7 +31,7 @@ use theme_seo\analysis\site;
 class geo_llms_txt extends check {
     #[\Override]
     public function get_weight(): int {
-        return 3;
+        return 0;
     }
 
     #[\Override]
@@ -42,7 +42,7 @@ class geo_llms_txt extends check {
         }
         // The format asks for a first level heading with the name of the site.
         if (!preg_match('/^\s*#\s+\S/', $site->llms)) {
-            return [self::WARNING, 'geo_llms_invalid'];
+            return [self::INFO, 'geo_llms_invalid'];
         }
         return [self::GOOD, 'geo_llms_ok'];
     }

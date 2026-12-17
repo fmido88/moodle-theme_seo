@@ -84,6 +84,14 @@ This is not a style theme — your original theme templates and styles are prese
 - Author, publisher/sameAs and sources are stored in the plugin and added to the generated markup.
 - Fixed the "use only if no dynamic value generated" description override ignoring the stored text; title, description and keyword overrides are covered by tests.
 
+### 3.3.0 (not released yet)
+
+- The analyzer was compared with the official guidance of Google, Bing and the AI vendors. Results that no engine documents are labelled "Rule of thumb" (or "Research" for the GEO checks backed by the GEO study).
+- Word count, keyword density, readability, freshness, FAQ schema and llms.txt weigh little or nothing, because Google documents no limit for them.
+- New checks: Core Web Vitals (field data of PageSpeed Insights), sitemap, duplicate title or description, descriptive image file names and hidden text with instructions for AI engines.
+- Stricter hreflang codes and fully qualified alternate addresses. User-initiated AI fetchers (ChatGPT-User, Perplexity-User, Claude-User) are no longer reported as blocked answer crawlers.
+- `data/schema_google.json` was reviewed against the Search Central documentation, with the retired rich results marked as deprecated.
+
 ## Roadmap
 
 1. Options to serve `robots.txt` and the sitemap using a router.

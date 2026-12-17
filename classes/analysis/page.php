@@ -75,6 +75,15 @@ class page {
     /** @var string[] hreflang codes */
     public array $hreflangs = [];
 
+    /** @var string[] the address of each hreflang alternate, by code */
+    public array $hreflanghrefs = [];
+
+    /** @var string[] text that is in the html but hidden from visitors by inline styles or the hidden attribute */
+    public array $hiddentext = [];
+
+    /** @var array<string, string> Core Web Vitals of real visitors, from PageSpeed field data: metric => FAST, AVERAGE or SLOW */
+    public array $vitals = [];
+
     /** @var string[] schema.org types found in the JSON-LD scripts */
     public array $schematypes = [];
 
@@ -224,6 +233,7 @@ class page {
         foreach ($xpath->query('//link[@rel="alternate"][@hreflang]') as $link) {
             /** @var DOMElement $link */
             $this->hreflangs[] = $link->getAttribute('hreflang');
+            $this->hreflanghrefs[$link->getAttribute('hreflang')] = trim($link->getAttribute('href'));
         }
 
         foreach ($xpath->query('//script[@type="application/ld+json"]') as $script) {
@@ -345,6 +355,8 @@ class page {
         $this->datanosnippet = $xpath->query('//*[@data-nosnippet]')->length;
         $this->read_byline($xpath);
 
+        $this->read_hidden_text($xpath, $main);
+
         // Scripts, styles and hidden helpers are not content.
         foreach (iterator_to_array($xpath->query('.//script|.//style|.//noscript|.//template|.//*[contains(concat(" ", @class, " "), " sr-only ")]'
                 . '|.//*[contains(concat(" ", @class, " "), " visually-hidden ")]', $main)) as $node) {
@@ -397,6 +409,32 @@ class page {
         $this->text = self::clean($text);
 
         $this->read_structure($xpath, $main);
+    }
+
+    /**
+     * Remember the text that is hidden from visitors with inline styles or the hidden attribute.
+     *
+     * Text only crawlers read is how hidden instructions for AI engines are written, see geo_hidden_text.
+     *
+     * @param DOMXPath $xpath
+     * @param \DOMNode $main
+     * @return void
+     */
+    protected function read_hidden_text(DOMXPath $xpath, \DOMNode $main): void {
+        $query = './/*[@hidden or contains(translate(@style, "ABCDEFGHIJKLMNOPQRSTUVWXYZ ", "abcdefghijklmnopqrstuvwxyz"), "display:none")'
+            . ' or contains(translate(@style, "ABCDEFGHIJKLMNOPQRSTUVWXYZ ", "abcdefghijklmnopqrstuvwxyz"), "visibility:hidden")'
+            . ' or contains(translate(@style, "ABCDEFGHIJKLMNOPQRSTUVWXYZ ", "abcdefghijklmnopqrstuvwxyz"), "font-size:0")'
+            . ' or contains(translate(@style, "ABCDEFGHIJKLMNOPQRSTUVWXYZ ", "abcdefghijklmnopqrstuvwxyz"), "opacity:0")'
+            . ' or contains(translate(@style, "ABCDEFGHIJKLMNOPQRSTUVWXYZ ", "abcdefghijklmnopqrstuvwxyz"), "-9999px")]';
+        foreach ($xpath->query($query, $main) as $node) {
+            if (\in_array($node->nodeName, ['script', 'style', 'noscript', 'template', 'input', 'select', 'option'], true)) {
+                continue;
+            }
+            $text = self::clean($node->textContent);
+            if (\core_text::strlen($text) >= 20 && \count($this->hiddentext) < 20) {
+                $this->hiddentext[] = $text;
+            }
+        }
     }
 
     /**

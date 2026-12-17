@@ -29,7 +29,7 @@ use theme_seo\analysis\page;
 class aeo_faq_schema extends check {
     #[\Override]
     public function get_weight(): int {
-        return 6;
+        return 1;
     }
 
     /**
@@ -57,14 +57,14 @@ class aeo_faq_schema extends check {
         $faq = $page->get_schemas(['FAQPage', 'QAPage']);
         foreach ($faq as $node) {
             if (!self::has_answers($node)) {
-                return [self::PROBLEM, 'aeo_faq_invalid'];
+                return [self::WARNING, 'aeo_faq_invalid'];
             }
         }
         if (!empty($faq) || !empty($page->get_schemas('HowTo'))) {
             return [self::GOOD, 'aeo_faq_ok', implode(', ', array_intersect($page->schematypes, ['FAQPage', 'QAPage', 'HowTo']))];
         }
         if (\count(aeo_question_headings::get_questions($page)) >= 2) {
-            return [self::WARNING, 'aeo_faq_missing'];
+            return [self::INFO, 'aeo_faq_missing'];
         }
         return [self::INFO, 'aeo_faq_na'];
     }

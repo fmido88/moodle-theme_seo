@@ -70,21 +70,21 @@
                 <ul class="list-unstyled seo-info-messages">
                     {{#problems}}
                         <li class="alert alert-danger py-1 px-2 mb-1 d-flex flex-wrap align-items-center" data-check="{{check}}">
-                            <span class="me-auto">{{text}}</span>
+                            <span class="me-auto">{{text}}{{#basislabel}}<span class="badge bg-light text-muted border ms-2 fw-normal" title="{{basishelp}}" data-region="check-basis">{{basislabel}}</span>{{/basislabel}}</span>
                             {{#fixes}}<a class="btn btn-sm btn-outline-secondary ms-2" href="{{url}}" data-action="seo-fix" data-type="{{type}}">{{label}}</a>{{/fixes}}
                         </li>
                     {{/problems}}
                     {{#warnings}}
                         <li class="alert alert-warning py-1 px-2 mb-1 d-flex flex-wrap align-items-center" data-check="{{check}}">
-                            <span class="me-auto">{{text}}</span>
+                            <span class="me-auto">{{text}}{{#basislabel}}<span class="badge bg-light text-muted border ms-2 fw-normal" title="{{basishelp}}" data-region="check-basis">{{basislabel}}</span>{{/basislabel}}</span>
                             {{#fixes}}<a class="btn btn-sm btn-outline-secondary ms-2" href="{{url}}" data-action="seo-fix" data-type="{{type}}">{{label}}</a>{{/fixes}}
                         </li>
                     {{/warnings}}
                     {{#goods}}
-                        <li class="alert alert-success py-1 px-2 mb-1" data-check="{{check}}">{{text}}</li>
+                        <li class="alert alert-success py-1 px-2 mb-1" data-check="{{check}}">{{text}}{{#basislabel}}<span class="badge bg-light text-muted border ms-2 fw-normal" title="{{basishelp}}" data-region="check-basis">{{basislabel}}</span>{{/basislabel}}</li>
                     {{/goods}}
                     {{#infos}}
-                        <li class="alert alert-info py-1 px-2 mb-1" data-check="{{check}}">{{text}}</li>
+                        <li class="alert alert-info py-1 px-2 mb-1" data-check="{{check}}">{{text}}{{#basislabel}}<span class="badge bg-light text-muted border ms-2 fw-normal" title="{{basishelp}}" data-region="check-basis">{{basislabel}}</span>{{/basislabel}}</li>
                     {{/infos}}
                 </ul>
             </div>

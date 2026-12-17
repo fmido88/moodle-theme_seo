@@ -38,7 +38,7 @@ class performance extends check {
      * @return int
      */
     public function get_weight(): int {
-        return 2;
+        return 1;
     }
 
     /**

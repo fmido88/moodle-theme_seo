@@ -61,6 +61,38 @@ abstract class check {
         return end($parts);
     }
 
+    /** The check follows what a search engine or an AI vendor documents. */
+    public const OFFICIAL = 'official';
+
+    /** The check is backed by research, not by the documentation of an engine. */
+    public const RESEARCH = 'research';
+
+    /** The check is a rule of thumb of the industry, no engine documents it. */
+    public const HEURISTIC = 'heuristic';
+
+    /** Checks that follow the official documentation of Google, Bing and the AI vendors. */
+    protected const OFFICIAL_CHECKS = [
+        'accessible', 'indexable', 'crawler_access', 'images_alt', 'images_files', 'links', 'canonical', 'hreflang',
+        'viewport', 'structured_data', 'core_web_vitals', 'sitemap', 'duplicates', 'aeo_snippet_controls',
+        'geo_ai_crawlers', 'geo_authorship', 'geo_hidden_text',
+    ];
+
+    /** Checks whose advice comes from research on generative engines. */
+    protected const RESEARCH_CHECKS = ['geo_evidence', 'geo_citations'];
+
+    /**
+     * What a check stands on: the documentation of the engines, research, or a rule of thumb.
+     *
+     * @param string $name name of the check
+     * @return string one of the OFFICIAL, RESEARCH and HEURISTIC constants
+     */
+    public static function basis_of(string $name): string {
+        if (\in_array($name, self::OFFICIAL_CHECKS, true)) {
+            return self::OFFICIAL;
+        }
+        return \in_array($name, self::RESEARCH_CHECKS, true) ? self::RESEARCH : self::HEURISTIC;
+    }
+
     /**
      * The group of a check by its name: aeo_* and geo_* checks are of their groups, the others are SEO.
      *

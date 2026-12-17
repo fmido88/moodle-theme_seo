@@ -39,14 +39,14 @@ class analyzer {
         'focus_keyword', 'keyword_in_title', 'keyword_in_description', 'keyword_in_intro',
         'keyword_density', 'keyword_in_headings', 'secondary_keywords',
         'content_length', 'headings', 'heading_order', 'readability', 'images_alt', 'images_performance', 'links',
-        'language', 'viewport', 'url_quality', 'hreflang',
-        'canonical', 'social', 'structured_data', 'performance',
+        'images_files', 'language', 'viewport', 'url_quality', 'hreflang',
+        'canonical', 'social', 'structured_data', 'sitemap', 'duplicates', 'core_web_vitals', 'performance',
         // Answer engine optimisation.
         'aeo_question_headings', 'aeo_direct_answers', 'aeo_answer_first', 'aeo_definition', 'aeo_concise',
         'aeo_lists_tables', 'aeo_faq_schema', 'aeo_snippet_controls',
         // Generative engine optimisation.
         'geo_ai_crawlers', 'geo_renderable', 'geo_authorship', 'geo_freshness', 'geo_entity', 'geo_citations',
-        'geo_evidence', 'geo_chunks', 'geo_llms_txt',
+        'geo_evidence', 'geo_chunks', 'geo_hidden_text', 'geo_llms_txt',
     ];
 
     /**
@@ -87,6 +87,10 @@ class analyzer {
         'geo_freshness'         => ['manager' => null, 'content' => 'content', 'settings' => false],
         'geo_evidence'          => ['manager' => null, 'content' => 'content', 'settings' => false],
         'geo_chunks'            => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'images_files'          => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'duplicates'            => ['manager' => 'id_title', 'content' => 'title', 'settings' => false],
+        'geo_hidden_text'       => ['manager' => null, 'content' => 'content', 'settings' => false],
+        'sitemap'               => ['manager' => null, 'content' => null, 'settings' => true],
         'geo_ai_crawlers'       => ['manager' => null, 'content' => null, 'settings' => true],
         'geo_llms_txt'          => ['manager' => null, 'content' => null, 'settings' => true],
         'crawler_access'        => ['manager' => null, 'content' => null, 'settings' => true],
@@ -229,8 +233,32 @@ class analyzer {
     public static function analyse_url(string|moodle_url $url, ?callable $fetch = null): stdClass {
         $url = (new moodle_url($url))->out(false);
         $page = $fetch ? $fetch($url) : fetcher::fetch($url);
+        $page->vitals = self::stored_vitals($url);
         $results = self::run_checks($page);
         return self::store($url, $page, $results, self::score($results));
+    }
+
+    /**
+     * The Core Web Vitals of real visitors that PageSpeed Insights found for a url, when it was measured.
+     *
+     * @param string $url
+     * @return array<string, string> metric => FAST, AVERAGE or SLOW
+     */
+    protected static function stored_vitals(string $url): array {
+        global $DB;
+        $psi = $DB->get_field('theme_seo_analysis', 'psi', ['urlhash' => self::url_hash($url)]);
+        $psi = empty($psi) ? [] : json_decode($psi, true);
+        $field = [];
+        foreach ($psi as $strategy) {
+            foreach ($strategy['field'] ?? [] as $metric => $category) {
+                // The worst of mobile and desktop counts.
+                $order = ['FAST' => 1, 'AVERAGE' => 2, 'SLOW' => 3];
+                if (($order[$category] ?? 0) > ($order[$field[$metric] ?? ''] ?? 0)) {
+                    $field[$metric] = $category;
+                }
+            }
+        }
+        return $field;
     }
 
     /**
@@ -379,6 +407,12 @@ class analyzer {
                 'iswarning' => $result['status'] === check::WARNING,
                 'isproblem' => $result['status'] === check::PROBLEM,
                 'isinfo'    => $result['status'] === check::INFO,
+                'basis'      => check::basis_of($result['check']),
+                // Only what is not documented by the engines is labelled.
+                'basislabel' => check::basis_of($result['check']) === check::OFFICIAL ? ''
+                    : get_string('basis_' . check::basis_of($result['check']), 'theme_seo'),
+                'basishelp'  => check::basis_of($result['check']) === check::OFFICIAL ? ''
+                    : get_string('basis_' . check::basis_of($result['check']) . '_help', 'theme_seo'),
                 'fixes'     => $fixes,
                 'hasfixes'  => !empty($fixes),
             ];
