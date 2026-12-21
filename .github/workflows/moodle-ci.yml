@@ -116,6 +116,9 @@ jobs:
         id: behat
         # A stuck browser must not hold the job for the 6 hours of the default limit.
         timeout-minutes: 40
+        # The analyser reads the page of the site over HTTP: the built-in server needs more than one worker for it.
+        env:
+          PHP_CLI_SERVER_WORKERS: 4
         if: ${{ !cancelled() }}
         run: moodle-plugin-ci behat --profile chrome --scss-deprecations
 
