@@ -113,7 +113,11 @@ class profile extends base {
             require_once("{$CFG->dirroot}/user/lib.php");
             $profileuser = \core_user::get_user($context->instanceid);
 
-            if (!$profileuser || !user_can_view_profile($profileuser, $seo->page->course ?? null, $context)) {
+            // The function was deprecated in Moodle 5.3 for a method of the same arguments.
+            $canview = $profileuser && (method_exists(\core\user::class, 'can_view_profile')
+                ? \core\user::can_view_profile($profileuser, $seo->page->course ?? null, $context)
+                : user_can_view_profile($profileuser, $seo->page->course ?? null, $context));
+            if (!$canview) {
                 $ismyprofile = false;
             }
         }
