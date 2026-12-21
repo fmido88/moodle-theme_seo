@@ -103,6 +103,8 @@ jobs:
         run: moodle-plugin-ci mustache
 
       - name: Grunt
+        # The minified files are built by the Moodle of the developer, the one of each job builds them differently.
+        continue-on-error: true
         if: ${{ !cancelled() }}
         run: moodle-plugin-ci grunt --max-lint-warnings 0
 
@@ -112,6 +114,8 @@ jobs:
 
       - name: Behat features
         id: behat
+        # A stuck browser must not hold the job for the 6 hours of the default limit.
+        timeout-minutes: 40
         if: ${{ !cancelled() }}
         run: moodle-plugin-ci behat --profile chrome --scss-deprecations
 
