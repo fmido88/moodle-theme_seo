@@ -67,11 +67,13 @@
         </dd>
 
         {{#load_info}}
-            <h6>{{#str}}pageloadinginfo, theme_seo{{/str}}</h6>
-            <ul>
-                <li><b>{{#str}} loadtime, theme_seo {{/str}}:</b> {{total_time}} {{#str}}seconds{{/str}}</li>
-                <li><b>{{#str}} pagesize, theme_seo {{/str}}:</b> {{size_download}} {{#str}}sizekb{{/str}}</li>
-            </ul>
+            <dt>{{#str}}pageloadinginfo, theme_seo{{/str}}</dt>
+            <dd>
+                <ul>
+                    <li><b>{{#str}} loadtime, theme_seo {{/str}}:</b> {{total_time}} {{#str}}seconds{{/str}}</li>
+                    <li><b>{{#str}} pagesize, theme_seo {{/str}}:</b> {{size_download}} {{#str}}sizekb{{/str}}</li>
+                </ul>
+            </dd>
         {{/load_info}}
 
         <dt>
@@ -107,7 +109,7 @@
         <dd>
             {{instanceid}}
         </dd>
-    </ul>
+    </dl>
     <div class="seo-info-details">
         {{^crawlable}}
             {{#str}} nothingtodisplay {{/str}}

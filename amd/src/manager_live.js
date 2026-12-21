@@ -70,6 +70,7 @@ const checked = (form, name) => {
  * @param {HTMLFormElement} form
  * @returns {Object}
  */
+/* eslint-disable camelcase -- the names are the ones of the web service parameters. */
 export const collect = (form) => ({
     indexable: checked(form, 'indexable'),
     title: value(form, 'title'),
@@ -85,6 +86,7 @@ export const collect = (form) => ({
     // The JSON of the structured data editor shows what its fields make, it is not a second source.
     schema_markup: form.elements.schema_markup && form.elements.schema_markup.dataset.synced ? '' : value(form, 'schema_markup'),
 });
+/* eslint-enable camelcase */
 
 /**
  * The class of a badge for a score level.

@@ -13,6 +13,7 @@ Feature: Admins manage the SEO of a page from its footer
 
   @javascript
   Scenario: The admin opens the SEO manager on demand
+    Given the site can read its own pages
     # The site home is used as home page, without it / redirects visitors to the login page and nothing can be analysed.
     Given the following config values are set as admin:
       | enablemyhome    | 1 |
@@ -41,6 +42,7 @@ Feature: Admins manage the SEO of a page from its footer
     Then "[data-check='geo_ai_crawlers']" "css_element" should be visible
 
   Scenario: The admin analyses a page from the report
+    Given the site can read its own pages
     Given the following config values are set as admin:
       | forcelogin | 0 |
     And I log in as "admin"
@@ -187,6 +189,7 @@ Feature: Admins manage the SEO of a page from its footer
 
   @javascript
   Scenario: The live preview follows the title and shows the score and the groups
+    Given the site can read its own pages
     Given the following config values are set as admin:
       | enablemyhome    | 1 |
       | defaulthomepage | 0 |
@@ -205,6 +208,7 @@ Feature: Admins manage the SEO of a page from its footer
 
   @javascript
   Scenario: The live preview lists the GEO checks in their own tab
+    Given the site can read its own pages
     Given the following config values are set as admin:
       | enablemyhome    | 1 |
       | defaulthomepage | 0 |

@@ -29,6 +29,7 @@
         ]
     }
 }}
+<ul class="list-unstyled mb-0">
 {{#links}}
     <li class="{{^valid}}text-danger{{/valid}}{{#valid}}text-success{{/valid}}" data-link-status="{{status}}">
         {{#clickable}}<a href="{{href}}">{{#text}}{{.}}{{/text}}{{^text}}{{href}}{{/text}}</a>{{/clickable}}
@@ -39,3 +40,4 @@
         {{^status}}{{^valid}}<b>({{#str}} invalid, theme_seo {{/str}})</b>{{/valid}}{{/status}}
     </li>
 {{/links}}
+</ul>

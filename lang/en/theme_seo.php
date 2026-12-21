@@ -424,6 +424,7 @@ $string['se_sourceshelp'] = 'Where the facts of the page come from. Search engin
 $string['sf_sourcetitle'] = 'Title of the source';
 $string['sf_sourceurl'] = 'Address of the source';
 $string['structureddataheader'] = 'Author and structured data';
+$string['fetchselfserver'] = 'This server handles one request at a time, so a page of this site cannot be read from inside a request.';
 $string['fixcontent'] = 'Edit the page content';
 $string['fixmanager'] = 'Fix in SEO settings';
 $string['fixsettings'] = 'Open the settings';

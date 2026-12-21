@@ -57,6 +57,15 @@ class fetcher {
         }
         $url = $url->out(false);
 
+        // The built-in server of PHP serves one request at a time: asking it for a page from inside a request
+        // waits for ourselves until the time out, and blocks every other request meanwhile.
+        if (PHP_SAPI === 'cli-server' && !(int)getenv('PHP_CLI_SERVER_WORKERS')) {
+            $page = page::from_html('', $url, $url);
+            $page->code = 0;
+            $page->error = get_string('fetchselfserver', 'theme_seo');
+            return $page;
+        }
+
         // The url is of this site: curl security would block a site on a local address.
         $curl = new \curl(['ignoresecurity' => true]);
         $curl->setopt([

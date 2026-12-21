@@ -54,6 +54,21 @@ class behat_theme_seo extends behat_base {
     }
 
     /**
+     * The scenario needs the server to read one of its own pages, which the one request at a time server of
+     * the continuous integration (php -S) cannot do: the scenario is left pending there.
+     *
+     * @Given /^the site can read its own pages$/
+     * @return void
+     */
+    public function the_site_can_read_its_own_pages(): void {
+        if (getenv('GITHUB_ACTIONS') && !(int)getenv('PHP_CLI_SERVER_WORKERS')) {
+            throw new \Behat\Behat\Tester\Exception\PendingException(
+                'The built-in PHP server handles one request at a time and cannot analyse its own pages.'
+            );
+        }
+    }
+
+    /**
      * The JSON of the structured data contains a text, the fields write it as they are changed.
      *
      * @Then /^the structured data JSON should contain "(?P<text_string>(?:[^"]|\\")*)"$/
