@@ -59,7 +59,8 @@ Feature: Admins manage the SEO of a page from its footer
 
   @javascript
   Scenario: The admin reads the rewrite rules and tests them
-    Given I log in as "admin"
+    Given the site can read its own pages
+    And I log in as "admin"
     And I visit "/admin/settings.php?section=themesettingseo"
     When I click on "Rewrite rules" "button"
     Then I should see "RewriteRule" in the ".modal-dialog" "css_element"
