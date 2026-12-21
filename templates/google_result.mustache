@@ -1,0 +1,39 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_seo/google_result
+
+    One answer of Google, Search Console, Analytics or IndexNow about a page.
+
+    Example context (json):
+    {
+        "action": "inspect",
+        "title": "Index status in Google",
+        "note": "What Google knows about the page.",
+        "rows": [{"name": "Verdict", "value": "PASS"}]
+    }
+}}
+<div class="theme-seo-google border rounded p-2 mb-2" data-google-result="{{action}}">
+    <div class="fw-bold mb-1">{{title}}</div>
+    <dl class="row mb-1 small">
+        {{#rows}}
+            <dt class="col-sm-4">{{name}}</dt>
+            <dd class="col-sm-8 mb-0">{{value}}</dd>
+        {{/rows}}
+    </dl>
+    <div class="small text-muted">{{note}}</div>
+</div>

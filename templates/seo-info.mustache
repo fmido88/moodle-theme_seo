@@ -33,6 +33,7 @@
         "infos": [],
         "psienabled": true,
         "psi": [],
+        "googleactions": [{"action": "inspect", "label": "Index status in Google"}],
         "internalcount": 3,
         "externalcount": 1,
         "uniqueinternalcount": 3,
@@ -62,6 +63,18 @@
 
     <h6 class="mt-3">{{#str}} analysisresults, theme_seo {{/str}}</h6>
     {{> theme_seo/analysis_groups }}
+
+    {{#googleactions.0}}
+        <h6 class="mt-3">{{#str}} googleheading, theme_seo {{/str}}</h6>
+        <div class="d-flex flex-wrap gap-2 mb-2">
+            {{#googleactions}}
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="theme-seo-google" data-google="{{action}}">
+                    {{label}}
+                </button>
+            {{/googleactions}}
+        </div>
+        <div data-region="google"></div>
+    {{/googleactions.0}}
 
     {{#psienabled}}
         <h6 class="mt-3">{{#str}} pagespeed, theme_seo {{/str}}</h6>

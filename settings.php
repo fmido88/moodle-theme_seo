@@ -190,6 +190,58 @@ if ($ADMIN->fulltree) {
         100,
         PARAM_INT
     ));
+
+    // Google and the other search engines.
+    $settings->add(new admin_setting_heading(
+        'theme_seo/googleheading',
+        get_string('googleheading', 'theme_seo'),
+        ''
+    ));
+
+    $settings->add(new \theme_seo\admin\setting_serviceaccount(
+        'theme_seo/googlecredentials',
+        get_string('googlecredentials', 'theme_seo'),
+        get_string('googlecredentials_desc', 'theme_seo'),
+        ''
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'theme_seo/googleproperty',
+        get_string('googleproperty', 'theme_seo'),
+        get_string('googleproperty_desc', 'theme_seo'),
+        '',
+        PARAM_RAW_TRIMMED
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'theme_seo/googlega4',
+        get_string('googlega4', 'theme_seo'),
+        get_string('googlega4_desc', 'theme_seo'),
+        '',
+        PARAM_RAW_TRIMMED
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'theme_seo/googleindexingapi',
+        get_string('googleindexingapi', 'theme_seo'),
+        get_string('googleindexingapi_desc', 'theme_seo'),
+        0
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'theme_seo/googleindexingdaily',
+        get_string('googleindexingdaily', 'theme_seo'),
+        get_string('googleindexingdaily_desc', 'theme_seo'),
+        200,
+        PARAM_INT
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'theme_seo/indexnow',
+        get_string('indexnow', 'theme_seo'),
+        get_string('indexnow_desc', 'theme_seo', \theme_seo\google\indexnow::key_location()),
+        0
+    ));
 }
 
 // The report of the analyzer, next to the settings of the theme.

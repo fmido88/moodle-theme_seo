@@ -41,6 +41,12 @@ $definitions = [
         'simplekeys' => true,
         'ttl' => 300,
     ],
+    // Access tokens of the service account of Google.
+    'googletokens' => [
+        'mode' => cache_store::MODE_APPLICATION,
+        'simplekeys' => true,
+        'ttl' => 3300,
+    ],
     'validlinks' => [
         'mode' => cache_store::MODE_SESSION,
     ],

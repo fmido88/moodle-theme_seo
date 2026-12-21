@@ -34,12 +34,14 @@ Feature: Admins manage the SEO of a page from its footer
     And "#theme-seo-tab-seo" "css_element" should exist
     And "#theme-seo-tab-aeo [data-region='group-score']" "css_element" should exist
     And "#theme-seo-tab-geo [data-region='group-score']" "css_element" should exist
-    When I click on "#theme-seo-tab-aeo" "css_element"
+    When I scroll "#theme-seo-tab-aeo" "css_element" to the middle of the window
+    And I click on "#theme-seo-tab-aeo" "css_element"
     Then I should see "Answer engine optimisation"
     And "[data-check='aeo_question_headings'] [data-region='check-basis']" "css_element" should exist
     And "[data-check='aeo_question_headings']" "css_element" should be visible
-    When I click on "#theme-seo-tab-geo" "css_element"
-    Then "[data-check='geo_ai_crawlers']" "css_element" should be visible
+    When I scroll "#theme-seo-tab-geo" "css_element" to the middle of the window
+    And I click on "#theme-seo-tab-geo" "css_element"
+    Then I wait until the SEO check "geo_ai_crawlers" is visible
 
   Scenario: The admin analyses a page from the report
     Given the site can read its own pages
@@ -219,6 +221,56 @@ Feature: Admins manage the SEO of a page from its footer
     And I expand all fieldsets
     When I click on "[data-region='live-groups'] #theme-seo-tab-geo" "css_element"
     Then "[data-region='live-groups'] [data-check='geo_ai_crawlers']" "css_element" should be visible
+
+  Scenario: The site serves a sitemap for crawlers
+    When I visit "/theme/seo/sitemap.php"
+    Then the response should contain "sitemaps.org/schemas/sitemap/0.9"
+
+  @javascript
+  Scenario: The manager offers the Google actions that are set up
+    Given the site can read its own pages
+    And the following config values are set as admin:
+      | enablemyhome      | 1                                                              |                |
+      | defaulthomepage   | 0                                                              |                |
+      | forcelogin        | 0                                                              |                |
+      | googlecredentials | {"client_email":"robot@example.com","private_key":"not-used"} | theme_seo      |
+      | googleproperty    | sc-domain:example.com                                          | theme_seo      |
+      | indexnow          | 1                                                              | theme_seo      |
+    And I log in as "admin"
+    And I am on site homepage
+    When I click on "[data-action='theme-seo-load-manager']" "css_element"
+    Then I should see "Google and search engines"
+    And "Index status in Google" "button" should exist
+    And "Search results in Google" "button" should exist
+    And "Submit to Bing and others" "button" should exist
+    And "Visits in Google Analytics" "button" should not exist
+    And "Ask Google to crawl" "button" should not exist
+
+  @javascript
+  Scenario: The manager offers no Google action when nothing is set up
+    Given the site can read its own pages
+    And the following config values are set as admin:
+      | enablemyhome    | 1 |
+      | defaulthomepage | 0 |
+      | forcelogin      | 0 |
+    And I log in as "admin"
+    And I am on site homepage
+    When I click on "[data-action='theme-seo-load-manager']" "css_element"
+    Then I should see "Search result preview"
+    And I should not see "Google and search engines"
+
+  @javascript
+  Scenario: A fix button of the analysis opens the SEO manager of the page
+    Given the site can read its own pages
+    And the following config values are set as admin:
+      | enablemyhome    | 1 |
+      | defaulthomepage | 0 |
+      | forcelogin      | 0 |
+    And I log in as "admin"
+    And I am on site homepage
+    When I click on "[data-action='theme-seo-load-manager']" "css_element"
+    And I click on "[data-action='seo-fix'][data-type='manager']" "css_element"
+    Then I should see "SEO manage"
 
   Scenario: The site serves robots.txt for crawlers
     When I visit "/theme/seo/robots.php"

@@ -84,6 +84,15 @@ $functions = [
         'ajax'         => true,
         'readonlysession' => true,
     ],
+    'theme_seo_google_action' => [
+        'classname'    => \theme_seo\external\google_action::class,
+        'methodname'   => 'execute',
+        'description'  => 'Ask Google Search Console, Google Analytics, the Indexing API or IndexNow about a page.',
+        'type'         => 'write',
+        'capabilities' => 'moodle/site:config',
+        'ajax'         => true,
+        'readonlysession' => true,
+    ],
     'theme_seo_save_meta' => [
         'classname'    => \theme_seo\external\save_meta::class,
         'methodname'   => 'execute',

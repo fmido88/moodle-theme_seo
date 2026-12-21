@@ -49,4 +49,15 @@ $tasks = [
         'dayofweek' => '*',
         'disabled'  => 0,
     ],
+    [
+        // The pages waiting for the Indexing API of Google, within its daily quota.
+        'classname' => theme_seo\tasks\index_queue::class,
+        'blocking'  => 0,
+        'minute'    => '15',
+        'hour'      => '*',
+        'day'       => '*',
+        'month'     => '*',
+        'dayofweek' => '*',
+        'disabled'  => 0,
+    ],
 ];

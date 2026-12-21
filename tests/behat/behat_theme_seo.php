@@ -69,6 +69,37 @@ class behat_theme_seo extends behat_base {
     }
 
     /**
+     * Bring an element to the middle of the window: at the edge of a small window the footer or the sticky bars
+     * of the page cover it and the click is intercepted.
+     *
+     * @Given /^I scroll "(?P<selector_string>(?:[^"]|\\")*)" "css_element" to the middle of the window$/
+     * @param string $selector
+     * @return void
+     */
+    public function i_scroll_to_the_middle_of_the_window(string $selector): void {
+        $node = $this->get_selected_node('css_element', $selector);
+        $this->execute_js_on_node($node, '{{ELEMENT}}.scrollIntoView({behavior: "auto", block: "center"});');
+    }
+
+    /**
+     * Wait until the result of a check of the analysis can be seen: the tab panes fade in.
+     *
+     * @Then /^I wait until the SEO check "(?P<check_string>[a-z0-9_]+)" is visible$/
+     * @param string $check
+     * @return void
+     */
+    public function i_wait_until_the_seo_check_is_visible(string $check): void {
+        $js = '(function() { var node = document.querySelector("[data-check=\"' . $check . '\"]");'
+            . ' return !!node && node.offsetParent !== null; })()';
+        $this->spin(function ($context) use ($js) {
+            if ($context->evaluate_script($js)) {
+                return true;
+            }
+            throw new ExpectationException('The SEO check is not visible.', $context->getSession()->getDriver());
+        }, [], behat_base::get_extended_timeout());
+    }
+
+    /**
      * The JSON of the structured data contains a text, the fields write it as they are changed.
      *
      * @Then /^the structured data JSON should contain "(?P<text_string>(?:[^"]|\\")*)"$/

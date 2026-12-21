@@ -24,6 +24,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use theme_seo\analysis\analyzer;
 use theme_seo\analysis\pagespeed;
+use theme_seo\google\service;
 
 /**
  * Analyse a page of the site, or return its stored analysis.
@@ -68,7 +69,24 @@ class analyze_page extends external_api {
         $export = analyzer::export($record, $contextid ?: null);
         $export['psienabled'] = pagespeed::enabled() && pagespeed::is_public($record);
         $export['psi'] = self::export_psi($record->psi);
+        $export['googleactions'] = self::google_actions($record);
         return $export;
+    }
+
+    /**
+     * The Google actions for a page: none for a page closed to search engines.
+     *
+     * @param \stdClass $record
+     * @return array[]
+     */
+    public static function google_actions(\stdClass $record): array {
+        if (!pagespeed::is_public($record)) {
+            return [];
+        }
+        return array_map(
+            static fn(string $action) => ['action' => $action, 'label' => get_string('google_' . $action, 'theme_seo')],
+            service::actions()
+        );
     }
 
     /**
@@ -170,6 +188,10 @@ class analyze_page extends external_api {
             ])),
             'psienabled'   => new external_value(PARAM_BOOL, 'Whether PageSpeed Insights can be run for the page'),
             'psi'          => new external_multiple_structure(pagespeed_result::result_structure()),
+            'googleactions' => new external_multiple_structure(new external_single_structure([
+                'action' => new external_value(PARAM_ALPHA, 'The action'),
+                'label'  => new external_value(PARAM_TEXT, 'The name of the button'),
+            ]), 'Google actions available for the page'),
         ]);
     }
 }

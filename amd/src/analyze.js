@@ -131,6 +131,27 @@ const runPagespeed = async(region, url, strategy) => {
 };
 
 /**
+ * Ask Google, or IndexNow, about the page.
+ *
+ * @param {HTMLElement} region
+ * @param {String} url
+ * @param {String} action
+ */
+const runGoogle = async(region, url, action) => {
+    const target = region.querySelector('[data-region="google"]');
+    const {html: loading} = await Templates.renderForPromise('core/loading', {});
+    target.insertAdjacentHTML('afterbegin', `<div data-google-loading>${loading}</div>`);
+    try {
+        const result = await Ajax.call([{methodname: 'theme_seo_google_action', args: {url, action}}])[0];
+        const {html, js} = await Templates.renderForPromise('theme_seo/google_result', {...result, action});
+        target.querySelectorAll(`[data-google-result="${action}"]`).forEach((node) => node.remove());
+        Templates.prependNodeContents(target, html, js);
+    } finally {
+        target.querySelector('[data-google-loading]')?.remove();
+    }
+};
+
+/**
  * Show the analysis of the current page and bind its buttons.
  *
  * @param {String} url the url of the page
@@ -148,6 +169,17 @@ export const init = (url, contextId) => {
         if (reanalyse) {
             e.preventDefault();
             load(region, url, contextId, true).catch(exception);
+            return;
+        }
+        const google = e.target.closest('[data-action="theme-seo-google"]');
+        if (google) {
+            e.preventDefault();
+            google.disabled = true;
+            runGoogle(region, url, google.dataset.google)
+                .catch(exception)
+                .finally(() => {
+                    google.disabled = false;
+                });
             return;
         }
         const psi = e.target.closest('[data-action="theme-seo-psi"]');
