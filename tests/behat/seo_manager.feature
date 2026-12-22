@@ -269,7 +269,9 @@ Feature: Admins manage the SEO of a page from its footer
     And I log in as "admin"
     And I am on site homepage
     When I click on "[data-action='theme-seo-load-manager']" "css_element"
-    And I click on "[data-action='seo-fix'][data-type='manager']" "css_element"
+    And I wait until ".tab-pane.show.active [data-action='seo-fix'][data-type='manager']" "css_element" exists
+    And I scroll ".tab-pane.show.active [data-action='seo-fix'][data-type='manager']" "css_element" to the middle of the window
+    And I click on ".tab-pane.show.active [data-action='seo-fix'][data-type='manager']" "css_element"
     Then I should see "SEO manage"
 
   Scenario: The site serves robots.txt for crawlers
