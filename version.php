@@ -41,6 +41,9 @@ $plugin->maturity = MATURITY_STABLE;
 // This is the version of Moodle this plugin requires.
 $plugin->requires = 2025041400;
 
+// The Moodle versions this plugin is tested on (5.0 to 5.2), read by the Moodle Marketplace.
+$plugin->supported = [500, 502];
+
 // This is a list of plugins, this plugin depends on (and their versions).
 $plugin->dependencies = [
     'theme_boost' => ANY_VERSION,
