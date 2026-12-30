@@ -67,7 +67,8 @@ final class parent_theme_test extends \advanced_testcase {
         set_config('parent', 'boost', 'theme_seo');
 
         $this->expectException(\core\exception\moodle_exception::class);
-        theme_seo_pluginfile(null, null, \core\context\system::instance(), 'preset', [1, 'default.scss'], false);
+        // The 404 header cannot be sent in a test run.
+        @theme_seo_pluginfile(null, null, \core\context\system::instance(), 'preset', [1, 'default.scss'], false);
     }
 
     /**
@@ -78,6 +79,7 @@ final class parent_theme_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
 
         $this->expectException(\core\exception\moodle_exception::class);
-        theme_seo_pluginfile($course, null, \core\context\course::instance($course->id), 'logo', [1, 'logo.png'], false);
+        // The 404 header cannot be sent in a test run.
+        @theme_seo_pluginfile($course, null, \core\context\course::instance($course->id), 'logo', [1, 'logo.png'], false);
     }
 }
