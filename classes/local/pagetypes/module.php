@@ -56,9 +56,29 @@ class module extends base {
         return $DB->get_record($module->modname, ['id' => $module->instance], 'id, intro, introformat') ?: null;
     }
 
+    /**
+     * Whether the current user may see the activity of the page.
+     * @return bool
+     */
+    protected function can_view_module(): bool {
+        $context = $this->seo->get_context();
+        $coursecontext = $context->get_course_context(false);
+        if (!$coursecontext) {
+            return false;
+        }
+        $course = get_course($coursecontext->instanceid);
+        $cm = get_fast_modinfo($course)->cms[$context->instanceid] ?? null;
+        if (!$cm || !$cm->uservisible) {
+            return false;
+        }
+        // Activities of the front page need no enrolment.
+        return $course->id == SITEID || can_access_course($course, null, '', true);
+    }
+
     #[\Override()]
     protected function description(): string {
-        $instance = $this->get_module_instance();
+        // The page head is also sent when access is refused (error and redirect pages).
+        $instance = $this->can_view_module() ? $this->get_module_instance() : null;
 
         $this->description = $instance ? utils::format_text_for_meta($instance->intro, 'text', $instance->introformat) : '';
 

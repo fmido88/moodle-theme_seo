@@ -49,12 +49,19 @@ class blog extends base {
             return null;
         }
 
-        if (!$DB->record_exists('post', ['id' => $id])) {
+        // Only a public blog entry may be read into the meta data.
+        $record = $DB->get_record('post', ['id' => $id], 'id, module, publishstate');
+        if (!$record || !\in_array($record->module, ['blog', 'blog_external']) || $record->publishstate !== 'public') {
             return null;
         }
 
         require_once("{$CFG->dirroot}/blog/locallib.php");
-        $this->entry = new blog_entry($id);
+        $entry = new blog_entry($id);
+        // Blogs can be off or closed to this viewer: the error page has a head too.
+        if (!$entry->can_user_view($entry->userid)) {
+            return null;
+        }
+        $this->entry = $entry;
         return $this->entry;
     }
 

@@ -52,6 +52,25 @@ class profile extends base {
         return empty($CFG->forceloginforprofiles) && empty($CFG->forcelogin);
     }
 
+    /**
+     * Whether the profile page would show the description of the user to this viewer.
+     *
+     * @param stdClass $user
+     * @return bool
+     */
+    protected function can_view_description(stdClass $user): bool {
+        global $CFG, $DB, $USER;
+        if ((!isloggedin() || isguestuser()) && !$this->profiles_are_public()) {
+            return false;
+        }
+        $hidden = \in_array('description', explode(',', (string)($CFG->hiddenuserfields ?? '')));
+        if ($hidden && !has_capability('moodle/user:viewhiddendetails', \core\context\user::instance($user->id))) {
+            return false;
+        }
+        return empty($CFG->profilesforenrolledusersonly) || $user->id == $USER->id
+            || $DB->record_exists('role_assignments', ['userid' => $user->id]);
+    }
+
     #[\Override()]
     protected function og_type(): string {
         return 'profile';
@@ -72,7 +91,7 @@ class profile extends base {
     #[\Override()]
     protected function description(): string {
         $user = $this->get_user();
-        if (!empty($user->description)) {
+        if (!empty($user->description) && $this->can_view_description($user)) {
             return utils::format_text_for_meta($user->description, 'text', $user->descriptionformat);
         }
         return utils::format_text_for_meta(fullname($user));

@@ -50,6 +50,7 @@ final class utils_test extends \advanced_testcase {
     public function test_course_description(): void {
         global $PAGE;
         $this->resetAfterTest();
+        set_config('forcelogin', 0);
         $course = $this->getDataGenerator()->create_course(['summary' => '<p>Forces and motion.</p>[registration id=]']);
         $PAGE->set_course($course);
         $PAGE->set_url('/course/view.php', ['id' => $course->id]);

@@ -68,6 +68,7 @@ final class seo_cache_test extends \advanced_testcase {
     public function test_prepare_and_wake(): void {
         global $PAGE;
         $this->resetAfterTest();
+        set_config('forcelogin', 0);
 
         $course = $this->getDataGenerator()->create_course(['fullname' => 'Physics for all', 'summary' => 'Learn physics']);
         $PAGE->set_context(\context_course::instance($course->id));
@@ -105,6 +106,8 @@ final class seo_cache_test extends \advanced_testcase {
     public function test_blog_entry_description(): void {
         global $PAGE;
         $this->resetAfterTest();
+        set_config('forcelogin', 0);
+        set_config('bloglevel', 5); // BLOG_GLOBAL_LEVEL: a visitor reads the entry.
 
         $user = $this->getDataGenerator()->create_user();
         $entry = $this->getDataGenerator()->get_plugin_generator('core_blog')->create_entry([

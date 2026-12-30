@@ -187,6 +187,7 @@ final class head_tags_test extends \advanced_testcase {
     public function test_social_tags_are_escaped(): void {
         global $SITE;
         $this->resetAfterTest();
+        set_config('forcelogin', 0);
         $course = $this->getDataGenerator()->create_course(['summary' => 'Waves <b>and</b> "particles" explained']);
         set_config('twittersite', '@mysite', 'theme_seo');
 
@@ -211,6 +212,7 @@ final class head_tags_test extends \advanced_testcase {
      */
     public function test_image_fallback_order(): void {
         $this->resetAfterTest();
+        set_config('forcelogin', 0);
         $course = $this->getDataGenerator()->create_course();
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
         $fs = get_file_storage();
@@ -345,8 +347,12 @@ final class head_tags_test extends \advanced_testcase {
      * A public blog entry is a blog posting by its author.
      */
     public function test_blog_schema(): void {
-        global $PAGE;
+        global $CFG, $PAGE;
+        require_once($CFG->dirroot . '/blog/lib.php');
         $this->resetAfterTest();
+        // Nobody is signed in: blogs have to be open to the world.
+        set_config('forcelogin', 0);
+        set_config('bloglevel', BLOG_GLOBAL_LEVEL);
         $user = $this->getDataGenerator()->create_user(['firstname' => 'Grace', 'lastname' => 'Hopper']);
         $entry = $this->getDataGenerator()->get_plugin_generator('core_blog')->create_entry([
             'userid' => $user->id,

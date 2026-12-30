@@ -106,6 +106,7 @@ final class overrides_test extends \advanced_testcase {
     public function test_description_override(int $mode): void {
         global $DB;
         $this->resetAfterTest();
+        set_config('forcelogin', 0);
         $course = $this->getDataGenerator()->create_course(['summary' => 'A generated summary about physics for all learners.']);
         $withoutrecord = $this->read_head($this->course_head($course));
         $this->assertNotSame('', $withoutrecord['description']);

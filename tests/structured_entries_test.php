@@ -101,6 +101,7 @@ final class structured_entries_test extends \advanced_testcase {
     public function test_author_and_dates(): void {
         global $SITE;
         $this->resetAfterTest();
+        set_config('forcelogin', 0);
         $course = $this->getDataGenerator()->create_course(['summary' => 'A course about physics for all learners.']);
 
         $head = $this->course_head($course);
@@ -142,6 +143,7 @@ final class structured_entries_test extends \advanced_testcase {
      */
     public function test_entries_of_the_form(): void {
         $this->resetAfterTest();
+        set_config('forcelogin', 0);
         $course = $this->getDataGenerator()->create_course(['summary' => 'A course about physics for all learners.']);
         $this->save_record($course, ['schema_data' => json_encode([
             'nodes'   => [

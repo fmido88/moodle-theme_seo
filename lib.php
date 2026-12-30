@@ -25,20 +25,35 @@
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Serve the files of the theme: the default share image, which must be public.
+ * Serve the files of the theme: the default share image, which must be public, and the files of the
+ * parent theme's settings.
+ *
+ * The settings of the parent theme are used under the name of this theme, so their file URLs point here.
+ * They are handed to the parent's own callback, which decides which file areas it serves.
  *
  * @param stdClass $course
  * @param stdClass|null $cm
  * @param context $context
  * @param string $filearea
- * @param array $args the revision, then the file name
+ * @param array $args the revision, then the file path
  * @param bool $forcedownload
  * @param array $options
  * @return bool false when the file is not found (a found file is sent and the script ends)
  */
 function theme_seo_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []) {
-    if ($context->contextlevel != CONTEXT_SYSTEM || $filearea !== 'shareimage') {
+    global $CFG;
+
+    if ($context->contextlevel != CONTEXT_SYSTEM) {
         send_file_not_found();
+    }
+
+    if ($filearea !== 'shareimage') {
+        require_once($CFG->dirroot . '/theme/seo/locallib.php');
+        $function = theme_seo_get_parent_function('pluginfile');
+        if (!$function) {
+            send_file_not_found();
+        }
+        return $function($course, $cm, $context, $filearea, $args, $forcedownload, $options);
     }
 
     array_shift($args); // The revision only busts the browser cache.

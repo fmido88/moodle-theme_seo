@@ -54,6 +54,35 @@ function theme_seo_get_parent_theme() {
 }
 
 /**
+ * Find a callback of the parent theme, for example its pluginfile or page_init function.
+ *
+ * @param string $suffix the name of the callback without the component prefix
+ * @return string|null the function name, or null when the parent theme does not have it
+ */
+function theme_seo_get_parent_function(string $suffix): ?string {
+    $parent = theme_seo_get_parent_theme();
+    $libfile = core_component::get_component_directory("theme_{$parent}") . '/lib.php';
+    if (is_readable($libfile)) {
+        require_once($libfile);
+    }
+
+    $function = "theme_{$parent}_{$suffix}";
+    return function_exists($function) ? $function : null;
+}
+
+/**
+ * Let the parent theme initialise the page: Moodle only calls the function of the active theme.
+ * This is kept here because config.php includes this file and lib.php is not included for it.
+ *
+ * @param moodle_page $page
+ */
+function theme_seo_page_init(moodle_page $page): void {
+    if ($function = theme_seo_get_parent_function('page_init')) {
+        $function($page);
+    }
+}
+
+/**
  * Get a list of parents to this theme.
  * @return array
  */

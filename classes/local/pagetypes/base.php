@@ -366,8 +366,9 @@ abstract class base {
             'coursecat',
             'module',
             'page',
-            'profile',
+            // Blog pages use the context of the author: ask for them before the profile.
             'blog',
+            'profile',
             'null_type',
         ];
         $classes = array_map(fn ($type) => __NAMESPACE__ . "\\$type", $types);

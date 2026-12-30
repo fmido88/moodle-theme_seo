@@ -59,7 +59,8 @@ class course extends base {
             $course = get_course($courseid);
         }
 
-        if (!$course) {
+        // A hidden course keeps its summary and image to those who may see it.
+        if (!$course || ($course->id != SITEID && !\core_course_category::can_view_course_info($course))) {
             return null;
         }
 
