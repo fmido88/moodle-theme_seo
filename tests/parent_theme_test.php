@@ -44,8 +44,11 @@ final class parent_theme_test extends \advanced_testcase {
         $this->assertSame('theme_boost_pluginfile', theme_seo_get_parent_function('pluginfile'));
         $this->assertNull(theme_seo_get_parent_function('page_init'));
 
-        set_config('parent', 'classic', 'theme_seo');
-        $this->assertSame('theme_classic_pluginfile', theme_seo_get_parent_function('pluginfile'));
+        // Classic is not part of every Moodle version.
+        if (array_key_exists('classic', \core_component::get_plugin_list('theme'))) {
+            set_config('parent', 'classic', 'theme_seo');
+            $this->assertSame('theme_classic_pluginfile', theme_seo_get_parent_function('pluginfile'));
+        }
     }
 
     /**
